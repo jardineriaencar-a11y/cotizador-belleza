@@ -2067,6 +2067,7 @@ function actualizarResumenPublico() {
 
 function actualizarHorariosPublicos() {
   const sel = $('resPubHora');
+  const horaPrevia = sel.value;
   const info = $('resPubHoraInfo');
   const fecStr = $('resPubFec').value;
   const t = calcularTotalesPublicos();
@@ -2113,6 +2114,9 @@ function actualizarHorariosPublicos() {
     info.textContent = `⚠️ Para ${durNecesaria} min no quedan bloques dentro del horario (${resPubCfg.resHoraIni || '08:00'} a ${resPubCfg.resHoraFin || '19:00'}).`;
   } else {
     sel.innerHTML = opts;
+    if (horaPrevia && Array.from(sel.options).some(o => o.value === horaPrevia)) {
+      sel.value = horaPrevia;
+    }
     info.textContent = `✅ ${count} horario(s) disponible(s) calculados para una duración de ${fmtDuracion(durNecesaria)}.`;
   }
 }
