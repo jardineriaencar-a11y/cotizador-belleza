@@ -631,6 +631,7 @@ let cfg = {
   resDiasSem: [1, 2, 3, 4, 5, 6, 7], // Lunes a Domingo
 
   pxh: 0, fle: 30000, desp: 0, mar: 0,
+
   mats: [
     { nom: 'Masaje Relajante Cuerpo Completo', anc: 60, alt: 1, pre: 150000 },
     { nom: 'Masaje Descontracturante Profundo', anc: 60, alt: 1, pre: 170000 },
@@ -643,6 +644,7 @@ let cfg = {
     { nom: 'Lifting y Tinte de Pestañas', anc: 60, alt: 1, pre: 130000 },
     { nom: 'Lavado, Nutrición Capilar & Brushing', anc: 60, alt: 1, pre: 110000 }
   ],
+
   hers: [
     { nom: 'Aceite Esencial Aromaterapia (frasco)', pre: 55000 },
     { nom: 'Crema Hidratante Facial Post-Tratamiento', pre: 95000 },
@@ -1637,11 +1639,9 @@ function renderOrdenes() {
         <div style="font-weight:700;color:#065f46;margin-bottom:3px">🧴 Productos e Insumos asociados:</div>
         <div style="padding-left:6px">${detHers}</div>
       </div>
-      <div class="hacts" style="margin-top:8px">
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
-        ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
+      <div class="hacts" style="margin-top:6px">
+        <button type="button" class="bm" style="background:#047857" data-verord="${idx}">👁️ Ver Ficha</button>
+        <button type="button" class="bm bwa" data-envord="${origIdx}">📲 Enviar Ficha al Equipo</button>
       </div>`;
     bx.appendChild(d);
   });
