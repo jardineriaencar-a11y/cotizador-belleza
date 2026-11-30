@@ -2896,7 +2896,7 @@ function renderReservasOwner() {
     calc();
     bloquearCotizador(false);
 
-    ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes'].forEach(s => $(s)?.classList.add('hd'));
+    ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
     $('secCot')?.classList.remove('hd');
     if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
     window.scrollTo({ top: 0, behavior: 'smooth' });
