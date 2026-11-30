@@ -63,6 +63,19 @@
 #bMenu{position:absolute!important;top:64px!important;right:14px!important;z-index:1002!important}
 .nav{position:absolute!important;top:106px!important;right:14px!important;width:235px!important;z-index:1001!important;box-shadow:0 10px 25px rgba(0,0,0,.15)!important;border-radius:12px!important}
 
+@media (max-width: 600px) {
+  body { padding: 6px; }
+  .c { padding: 12px; border-radius: 14px; }
+  .top { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; }
+  .top > div:first-child { display: none !important; }
+  h1#appTitle { font-size: 1.05rem !important; text-align: left !important; line-height: 1.25 !important; padding-right: 4px !important; }
+  #bMenu { position: static !important; flex-shrink: 0 !important; padding: 6px 10px !important; font-size: 1.1rem !important; }
+  .nav { top: 96px !important; right: 12px !important; }
+  .sub { text-align: left !important; font-size: .78rem !important; margin-bottom: 10px !important; }
+  .row2 { gap: 6px; }
+  input, select { font-size: .86rem; padding: 8px; }
+}
+
 
 
     @media (min-width: 900px) {
@@ -1789,10 +1802,14 @@ function renderCfgLists() {
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
 
-  const hdr = document.createElement('div');
-  hdr.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
-  hdr.innerHTML = `<span>Producto</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
-  hl.appendChild(hdr);
+  const esMovil = window.innerWidth <= 640;
+
+  if (!esMovil) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
+    hdr.innerHTML = `<span>Producto</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
+    hl.appendChild(hdr);
+  }
 
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
@@ -1802,28 +1819,54 @@ function renderCfgLists() {
     const colorStock = stockActual <= 2 ? '#dc2626' : '#065f46';
 
     const r = document.createElement('div');
-    r.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;margin-bottom:5px;align-items:center';
-    r.innerHTML = `
-      <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.79rem;min-width:0">
-      <input type="number" value="${costoUlt}" title="Último precio de compra" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
-      <input type="number" value="${costoProm}" title="Costo promedio ponderado" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
-      <input type="number" value="${h.pre || 0}" title="Precio de venta al público" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
-      <input type="number" value="${stockActual}" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
-      <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 8px">✕</button>`;
+    if (esMovil) {
+      r.style.cssText = 'background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:8px;margin-bottom:8px';
+      r.innerHTML = `
+        <div class="lrow" style="margin-bottom:6px">
+          <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px 8px;font-size:.83rem;font-weight:700;background:#fff;flex:1">
+          <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 9px">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr .75fr;gap:5px">
+          <div>
+            <label style="font-size:.67rem;color:#57534e;margin-bottom:2px">Últ. Costo</label>
+            <input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:5px;font-size:.78rem;background:#fff;color:#57534e">
+          </div>
+          <div>
+            <label style="font-size:.67rem;color:#0369a1;margin-bottom:2px">Costo Prom.</label>
+            <input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:5px;font-size:.78rem;background:#fff;color:#0369a1;font-weight:600">
+          </div>
+          <div>
+            <label style="font-size:.67rem;color:#065f46;margin-bottom:2px">P. Venta</label>
+            <input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700">
+          </div>
+          <div>
+            <label style="font-size:.67rem;color:${colorStock};margin-bottom:2px">Stock</label>
+            <input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}">
+          </div>
+        </div>`;
+    } else {
+      r.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;margin-bottom:5px;align-items:center';
+      r.innerHTML = `
+        <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.79rem;min-width:0">
+        <input type="number" value="${costoUlt}" title="Último precio de compra" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
+        <input type="number" value="${costoProm}" title="Costo promedio ponderado" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
+        <input type="number" value="${h.pre || 0}" title="Precio de venta al público" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
+        <input type="number" value="${stockActual}" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
+        <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 8px">✕</button>`;
+    }
     hl.appendChild(r);
   });
+  
   hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
     const i = +e.target.dataset.hi, k = e.target.dataset.hk;
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
   prepararTabsCatalogoAdmin();
-  hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
     const i = +e.target.dataset.hi, k = e.target.dataset.hk;
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
-  prepararTabsCatalogoAdmin();
 }
 
 
