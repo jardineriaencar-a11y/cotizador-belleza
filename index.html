@@ -265,6 +265,7 @@
     <div class="nav hd np" id="navMenu">
       <button type="button" data-sec="secCot">✨ Nuevo Presupuesto</button>
       <button type="button" data-sec="secRes">📅 Solicitudes Web (<span id="resCnt">0</span>)</button>
+      <button type="button" data-sec="secAge">🗓️ Agenda de Turnos</button>
       <button type="button" data-sec="secHis">📋 Historial (<span id="hCnt">0</span>)</button>
       <button type="button" data-sec="secCom">🛒 Compras e Insumos</button>
       <button type="button" data-sec="secOrd">🧴 Ficha de Preparación</button>
@@ -387,6 +388,26 @@
         <div id="resOwnerLst"></div>
       </div>
     </div>
+
+    <!-- 1D. AGENDA DE TURNOS -->
+    <div id="secAge" class="hd">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">🗓️ Agenda de Turnos Programados</h3>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="ageFiltro" style="padding:6px 8px;font-size:.8rem;width:auto">
+              <option value="proximos">📅 Próximos y Hoy</option>
+              <option value="hoy">⭐ Solo Hoy</option>
+              <option value="todos">📋 Todos</option>
+            </select>
+            <input type="date" id="ageFecFiltro" style="padding:5px 8px;font-size:.8rem;width:auto">
+          </div>
+        </div>
+        <p style="font-size:.77rem;color:#78716c;margin-bottom:10px">Visualiza tus turnos confirmados y presupuestos agendados, o agrégalos a tu Google Calendar con un clic.</p>
+        <div id="ageLst"></div>
+      </div>
+    </div>
+
 
     <!-- 2. COMPRAS -->
     <div id="secCom" class="hd">
@@ -785,7 +806,7 @@ function iniciarDatos() {
   db.collection('users').doc(uid).collection('cotizaciones').orderBy('ts', 'desc').onSnapshot(snap => {
     cots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     cots.sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0) || (b.ts || 0) - (a.ts || 0));
-    renderHist(); renderOrdenes(); updEst(); cargarContadores();
+    renderHist(); renderOrdenes(); renderAgenda(); updEst(); cargarContadores();
   });
   db.collection('users').doc(uid).collection('compras').orderBy('ts', 'desc').onSnapshot(snap => {
     coms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1860,8 +1881,7 @@ document.addEventListener('click', e => {
   if ($('navMenu') && !$('navMenu').classList.contains('hd') && !$('navMenu').contains(e.target)) $('navMenu').classList.add('hd');
 });
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
-  ['secCot','secHis','secCom', 'secOrd', 'secCat', 'secEst', 'secCfg', 'secAdm', 'secRes'].forEach(s => $(s)?.classList.add('hd'));
-  $(b.dataset.sec)?.classList.remove('hd');
+  ['secCot','secHis','secCom', 'secOrd', 'secCat', 'secEst', 'secCfg', 'secAdm', 'secRes', 'secAge'].forEach(s => $(s)?.classList.add('hd'));  $(b.dataset.sec)?.classList.remove('hd');
   $('navMenu').classList.add('hd');
   $('secSub').textContent = b.textContent.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '');
 });
@@ -2621,10 +2641,162 @@ function cargarReservasOwner() {
       reservasOwner = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => !r.estado || r.estado === 'pendiente' || r.estado === 'confirmada').length;
       renderReservasOwner();
+      renderAgenda();
     }, e => {
       console.error('Error escuchando reservas:', e);
     });
 }
+
+function crearUrlGoogleCalendar(item) {
+  // item: { titulo, fecIso, horaRango, desc, ubicacion }
+  if (!item.fecIso) return '';
+  const fClean = item.fecIso.replace(/-/g, '');
+  let datesParam = `${fClean}/${fClean}`;
+
+  if (item.horaRango && item.horaRango.includes(':')) {
+    const partes = item.horaRango.split(' a ');
+    const ini = (partes[0] || '09:00').trim().replace(':', '') + '00';
+    const fin = (partes[1] || partes[0] || '10:00').trim().replace(':', '') + '00';
+    datesParam = `${fClean}T${ini}/${fClean}T${fin}`;
+  }
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: item.titulo || 'Turno Spa & Bienestar',
+    dates: datesParam,
+    details: item.desc || '',
+    location: item.ubicacion || '',
+    ctz: 'America/Asuncion'
+  });
+  return `https://google.com{params.toString()}`;
+}
+
+function renderAgenda() {
+  const bx = $('ageLst');
+  if (!bx) return;
+  bx.innerHTML = '';
+
+  const hoyObj = new Date();
+  const hoyIso = hoyObj.getFullYear() + '-' + String(hoyObj.getMonth() + 1).padStart(2, '0') + '-' + String(hoyObj.getDate()).padStart(2, '0');
+
+  const eventos = [];
+
+  // 1. Turnos desde Presupuestos vigentes con fecha
+  (cots || []).filter(c => !c.anulado).forEach(c => {
+    let fIso = c.fecTurnoIso || '';
+    let hRango = c.horaTurno || '';
+
+    // Compatibilidad con presupuestos anteriores que guardaban la fecha en dir o mue
+    if (!fIso) {
+      const mFec = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mFec) fIso = `${mFec[3]}-${mFec[2]}-${mFec[1]}`;
+    }
+    if (!hRango) {
+      const mHora = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2}:\d{2}\s*a\s*\d{2}:\d{2})/);
+      if (mHora) hRango = mHora[1];
+    }
+    if (!fIso) return;
+
+    const listaServs = (c.mods && c.mods.length) ? obtenerTodasLasPzas(c.mods) : (c.pzas || []);
+    const detServs = listaServs.filter(s => (s.nom || s.matNom || '').trim()).map(s => `${s.cant || 1}× ${s.nom || s.matNom}`);
+    const detHers = (c.hers || []).filter(h => (h.nom || '').trim()).map(h => `${h.cant || 1}× ${h.nom}`);
+
+    const [yy, mm, dd] = fIso.split('-');
+    eventos.push({
+      origen: 'presupuesto',
+      estadoTxt: c.pagado ? '✅ PAGADO' : '📄 PRESUPUESTO N° ' + fmtCorrelativo(c.num || 1),
+      estadoBg: c.pagado ? '#dcfce7' : '#e0f2fe',
+      estadoCol: c.pagado ? '#166534' : '#0369a1',
+      cli: c.cli || 'Cliente',
+      tel: c.tel || '',
+      fecIso: fIso,
+      fecFmt: `${dd}/${mm}/${yy}`,
+      hora: hRango || 'Horario a confirmar',
+      ubicacion: c.dir || 'En el local',
+      detalle: [...detServs, ...detHers].join(' • ') || 'Servicios de bienestar',
+      total: c.tot || ''
+    });
+  });
+
+  // 2. Turnos desde Solicitudes Web pendientes o confirmadas (aún no convertidas)
+  (reservasOwner || []).forEach(r => {
+    const est = r.estado || 'pendiente';
+    if (est === 'cancelada' || est === 'convertida') return;
+    if (!r.fecIso) return;
+
+    const detServs = (r.servs || []).map(s => `${s.cant}× ${s.nom}`);
+    const detHers = (r.hers || []).map(h => `${h.cant}× ${h.nom}`);
+
+    eventos.push({
+      origen: 'reserva',
+      estadoTxt: est === 'confirmada' ? '📲 RESERVA CONFIRMADA' : '⏳ SOLICITUD WEB',
+      estadoBg: est === 'confirmada' ? '#e0f2fe' : '#fef3c7',
+      estadoCol: est === 'confirmada' ? '#0369a1' : '#92400e',
+      cli: r.cli || 'Cliente Web',
+      tel: r.tel || '',
+      fecIso: r.fecIso,
+      fecFmt: r.fec || r.fecIso,
+      hora: r.hora || 'Horario a confirmar',
+      ubicacion: r.dir || r.mod || 'En el local',
+      detalle: [...detServs, ...detHers].join(' • '),
+      total: gs(r.total || 0)
+    });
+  });
+
+  // Filtrar según selección del usuario
+  const filtro = $('ageFiltro')?.value || 'proximos';
+  const fecEsp = $('ageFecFiltro')?.value || '';
+
+  const filtrados = eventos.filter(ev => {
+    if (fecEsp) return ev.fecIso === fecEsp;
+    if (filtro === 'hoy') return ev.fecIso === hoyIso;
+    if (filtro === 'proximos') return ev.fecIso >= hoyIso;
+    return true;
+  });
+
+  // Ordenar por fecha y hora ascendente (los más próximos primero)
+  filtrados.sort((a, b) => a.fecIso.localeCompare(b.fecIso) || a.hora.localeCompare(b.hora));
+
+  if (!filtrados.length) {
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:10px 0">No hay turnos agendados para el filtro seleccionado.</div>';
+    return;
+  }
+
+  filtrados.forEach(ev => {
+    const esHoy = ev.fecIso === hoyIso;
+    const descGCal = `Cliente: ${ev.cli}${ev.tel ? ' (' + ev.tel + ')' : ''}\nDetalle: ${ev.detalle}\nTotal: ${ev.total}`;
+    const urlGCal = crearUrlGoogleCalendar({
+      titulo: `🌿 ${ev.cli} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
+      fecIso: ev.fecIso,
+      horaRango: ev.hora,
+      desc: descGCal,
+      ubicacion: ev.ubicacion
+    });
+
+    const card = document.createElement('div');
+    card.className = 'hit';
+    if (esHoy) card.style.borderLeft = '5px solid #f59e0b';
+
+    card.innerHTML = `
+      <div class="hhd">
+        <span>${esHoy ? '⭐ HOY • ' : ''}📅 ${ev.fecFmt} • ⏰ ${ev.hora}</span>
+        <span style="background:${ev.estadoBg};color:${ev.estadoCol};padding:2px 7px;border-radius:6px;font-size:.71rem;font-weight:700">${ev.estadoTxt}</span>
+      </div>
+      <div style="font-size:.84rem;font-weight:700;color:#1c1917;margin-top:3px">👤 ${ev.cli} ${ev.tel ? `<span style="font-weight:400;color:#57534e">(${ev.tel})</span>` : ''}</div>
+      <div style="font-size:.78rem;color:#44403c;background:#f0fdf4;padding:6px 8px;border-radius:7px;margin-top:4px;width:100%">
+        <div>💆 ${ev.detalle}</div>
+        <div style="margin-top:2px;color:#065f46">📍 ${ev.ubicacion} • <strong>${ev.total}</strong></div>
+      </div>
+      <div class="hacts" style="margin-top:8px">
+        <a href="${urlGCal}" target="_blank" class="bm" style="background:#2563eb;text-decoration:none;display:inline-flex;align-items:center;gap:4px">📅 Agendar en Google Calendar</a>
+      </div>`;
+    bx.appendChild(card);
+  });
+}
+
+if ($('ageFiltro')) $('ageFiltro').onchange = () => { if ($('ageFecFiltro')) $('ageFecFiltro').value = ''; renderAgenda(); };
+if ($('ageFecFiltro')) $('ageFecFiltro').onchange = renderAgenda;
+
 
 function renderReservasOwner() {
   const bx = $('resOwnerLst');
