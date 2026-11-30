@@ -1939,8 +1939,21 @@ function renderComItems() {
 (function iniciarFormComprasMulti() {
   const inpCat = $('comCat');
   if (!inpCat || $('comItemsLst')) return;
-  const filaVieja = inpCat.closest('.row3') || inpCat.parentElement;
+
+  const boxCat = inpCat.closest('div');
+  const boxCan = $('comCan')?.closest('div');
+  const boxPru = $('comPru')?.closest('div');
+  const filaCanPru = $('comCan')?.closest('.row, .row2, .row3');
+
+  if (boxCat) boxCat.style.display = 'none';
+  if (filaCanPru) filaCanPru.style.display = 'none';
+  else {
+    if (boxCan) boxCan.style.display = 'none';
+    if (boxPru) boxPru.style.display = 'none';
+  }
+
   const wrap = document.createElement('div');
+  wrap.style.marginTop = '8px';
   wrap.innerHTML = `
     <div style="display:grid;grid-template-columns:1.6fr .55fr .9fr auto;gap:5px;font-size:.72rem;font-weight:700;color:#065f46;margin-bottom:4px;padding:0 2px">
       <span>Producto / Concepto</span><span>Cant.</span><span>Costo Unit.</span><span style="width:28px"></span>
@@ -1948,8 +1961,13 @@ function renderComItems() {
     <div id="comItemsLst"></div>
     <button type="button" id="bAddLineaCom" class="bm" style="background:#047857;width:100%;padding:7px;font-size:.8rem;margin:4px 0 8px 0">+ Agregar otro ítem a esta compra</button>
   `;
-  filaVieja.parentElement.insertBefore(wrap, filaVieja);
-  filaVieja.style.display = 'none';
+
+  const boxFec = $('comFec')?.closest('div');
+  if (boxFec && boxFec.parentElement) {
+    boxFec.parentElement.insertBefore(wrap, boxFec.nextSibling);
+  } else if (boxCat && boxCat.parentElement) {
+    boxCat.parentElement.insertBefore(wrap, boxCat);
+  }
 
   $('bAddLineaCom').onclick = () => {
     comItems.push({ cat: '', can: 1, pru: '' });
