@@ -202,13 +202,18 @@
   </div>
 
 
-  <div id="vLog" style="text-align:center;padding:28px 10px">
+  <div id="vAuthLoader" style="text-align:center;padding:42px 12px">
+    <div style="font-size:2.2rem;margin-bottom:8px">🌿</div>
+    <h1 style="margin-bottom:6px">Cotizador Belleza & Bienestar</h1>
+    <p style="color:#047857;font-size:.9rem;font-weight:600">⏳ Abriendo tu espacio de trabajo...</p>
+  </div>
+
+  <div id="vLog" class="hd" style="text-align:center;padding:28px 10px">
     <h1 style="margin-bottom:8px">🌿 Cotizador Belleza & Bienestar</h1>
     <p style="color:#78716c;font-size:.9rem;margin-bottom:18px">Inicia sesión con tu cuenta de Google para gestionar tus servicios, tratamientos, productos y presupuestos.</p>
     <button type="button" id="bLog" style="background:#065f46;color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:.95rem;font-weight:700;cursor:pointer">🔐 Continuar con Google</button>
     <p id="err" style="color:#dc2626;font-size:.8rem;margin-top:10px"></p>
   </div>
-
   <div id="noAuthView" class="hd" style="text-align:center;padding:24px 12px">
     <div style="font-size:2.4rem;margin-bottom:8px">🔒</div>
     <h2 style="color:#065f46;font-size:1.15rem;margin-bottom:6px">Acceso No Habilitado</h2>
@@ -590,7 +595,9 @@ let cfg = {
 firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore();
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+  auth.getRedirectResult().catch(e => { if (e && e.message && $('err')) $('err').textContent = e.message; });
   provider = new firebase.auth.GoogleAuthProvider();
+
   $('bLog').onclick = () => {
     $('err').textContent = 'Abriendo ventana de Google...';
     auth.signInWithPopup(provider)
@@ -603,7 +610,10 @@ firebase.initializeApp(firebaseConfig);
         }
       });
   };
-  $('bOut').onclick = () => auth.signOut();
+  $('bOut').onclick = () => {
+    localStorage.removeItem('cot_belleza_lic_ok');
+    auth.signOut();
+  };
 
 const ADMIN_EMAIL = 'jardineria.encar@gmail.com';
 const MI_WHATSAPP_VENTAS = '595972710742';
@@ -612,95 +622,126 @@ const urlParams = new URLSearchParams(window.location.search);
 const reservaOwnerUid = urlParams.get('reserva');
 
 if (reservaOwnerUid) {
-  $('vLog').classList.add('hd');
-  $('vApp').classList.add('hd');
+  $('vAuthLoader')?.classList.add('hd');
+  $('vLog')?.classList.add('hd');
+  $('vApp')?.classList.add('hd');
   $('noAuthView')?.classList.add('hd');
-  $('vReserva').classList.remove('hd');
+  $('vReserva')?.classList.remove('hd');
   iniciarModoReservaPublica(reservaOwnerUid);
 } else {
-  auth.onAuthStateChanged(async user => {
-  if (!user) {
-    uid = null;
-    $('vLog').classList.remove('hd');
-    $('vApp').classList.add('hd');
-    $('noAuthView').classList.add('hd');
-    return;
-  }
-
-  const email = (user.email || '').toLowerCase().trim();
-  const esAdmin = email === ADMIN_EMAIL;
-  let autorizado = esAdmin;
-  let motivoVencido = false;
-
-  if (!esAdmin) {
-    try {
-      const licDoc = await db.collection('licencias').doc(email).get();
-      if (licDoc.exists) {
-        const dLic = licDoc.data();
-        const esSusc = dLic.plan === 'suscripcion';
-        const vencida = esSusc && dLic.fechaCorte && Date.now() > dLic.fechaCorte;
-
-        if (vencida) {
-          motivoVencido = true;
-          if (dLic.activo !== false) {
-            await db.collection('licencias').doc(email).update({ activo: false }).catch(() => {});
-          }
-        } else if (dLic.activo === true) {
-          autorizado = true;
-        }
-      }
-    } catch (e) {
-      console.error('Error verificando licencia:', e);
+  // Si por algún motivo la red tarda más de 6s, mostramos el login para no quedar trabados
+  const fallbackTimer = setTimeout(() => {
+    if (!uid && !$('vApp')?.classList.contains('hd') === false) {
+      $('vAuthLoader')?.classList.add('hd');
+      $('vLog')?.classList.remove('hd');
     }
-  }
+  }, 6000);
 
-  if (!autorizado) {
-    uid = null;
-    $('vLog').classList.add('hd');
-    $('vApp').classList.add('hd');
-    $('noAuthView').classList.remove('hd');
-    $('noAuthMail').textContent = motivoVencido ? `${email} (Suscripción vencida)` : email;
-    const msg = motivoVencido
-      ? `Hola, mi suscripción mensual del Cotizador de Belleza & Bienestar venció y deseo renovarla para el correo: ${email}`
-      : `Hola, quiero activar mi licencia del Cotizador de Belleza & Bienestar para el correo: ${email}`;
-    $('btnSolicitarLic').href = 'https://' + 'api.whatsapp' + '.com/send?phone=' + MI_WHATSAPP_VENTAS + '&text=' + encodeURIComponent(msg);
-    return;
-  }
+  auth.onAuthStateChanged(async user => {
+    clearTimeout(fallbackTimer);
+    $('vAuthLoader')?.classList.add('hd');
 
-  uid = user.uid;
-  $('vLog')?.classList.add('hd');
-  $('noAuthView')?.classList.add('hd');
-  $('vApp')?.classList.remove('hd');
-  if ($('uNom')) $('uNom').textContent = user.displayName || email;
+    if (!user) {
+      uid = null;
+      localStorage.removeItem('cot_belleza_lic_ok');
+      $('vLog')?.classList.remove('hd');
+      $('vApp')?.classList.add('hd');
+      $('noAuthView')?.classList.add('hd');
+      return;
+    }
 
-  if (esAdmin) {
-    $('btnNavAdm')?.classList.remove('hd');
-    iniciarAdminLicencias();
-  } else {
-    $('btnNavAdm')?.classList.add('hd');
-  }
+    const email = (user.email || '').toLowerCase().trim();
+    const esAdmin = email === ADMIN_EMAIL;
 
-  iniciarDatos();
-  if (user && user.email && user.email.toLowerCase().trim() !== 'jardineria.encar@gmail.com') {
-  const emailKey = user.email.toLowerCase().trim();
-  const licRef = db.collection('licencias').doc(emailKey);
-  const marcarPresencia = (activo) => {
-    licRef.set({
-      online: activo,
-      ultimaActividad: Date.now()
-    }, { merge: true }).catch(() => {});
-  };
-  marcarPresencia(true);
-  if (window._heartbeatLic) clearInterval(window._heartbeatLic);
-  window._heartbeatLic = setInterval(() => {
-    if (document.visibilityState === 'visible') marcarPresencia(true);
-  }, 45000);
-  document.addEventListener('visibilitychange', () => {
-    marcarPresencia(document.visibilityState === 'visible');
+    const abrirPanelUsuario = () => {
+      uid = user.uid;
+      $('vLog')?.classList.add('hd');
+      $('noAuthView')?.classList.add('hd');
+      $('vApp')?.classList.remove('hd');
+      if ($('uNom')) $('uNom').textContent = user.displayName || email;
+
+      if (esAdmin) {
+        $('btnNavAdm')?.classList.remove('hd');
+        iniciarAdminLicencias();
+      } else {
+        $('btnNavAdm')?.classList.add('hd');
+      }
+
+      iniciarDatos();
+
+      if (!esAdmin) {
+        const licRef = db.collection('licencias').doc(email);
+        const marcarPresencia = (activo) => {
+          licRef.set({
+            online: activo,
+            ultimaActividad: Date.now()
+          }, { merge: true }).catch(() => {});
+        };
+        marcarPresencia(true);
+        if (window._heartbeatLic) clearInterval(window._heartbeatLic);
+        window._heartbeatLic = setInterval(() => {
+          if (document.visibilityState === 'visible') marcarPresencia(true);
+        }, 45000);
+        document.addEventListener('visibilitychange', () => {
+          marcarPresencia(document.visibilityState === 'visible');
+        });
+        window.addEventListener('beforeunload', () => marcarPresencia(false));
+      }
+    };
+
+    // Apertura instantánea si ya estaba validado en este dispositivo
+    const cacheLic = localStorage.getItem('cot_belleza_lic_ok');
+    let panelYaAbierto = false;
+    if (esAdmin || cacheLic === email) {
+      abrirPanelUsuario();
+      panelYaAbierto = true;
+    }
+
+    let autorizado = esAdmin;
+    let motivoVencido = false;
+
+    if (!esAdmin) {
+      try {
+        const licDoc = await db.collection('licencias').doc(email).get();
+        if (licDoc.exists) {
+          const dLic = licDoc.data();
+          const esSusc = dLic.plan === 'suscripcion';
+          const vencida = esSusc && dLic.fechaCorte && Date.now() > dLic.fechaCorte;
+
+          if (vencida) {
+            motivoVencido = true;
+            if (dLic.activo !== false) {
+              await db.collection('licencias').doc(email).update({ activo: false }).catch(() => {});
+            }
+          } else if (dLic.activo === true) {
+            autorizado = true;
+          }
+        }
+      } catch (e) {
+        console.error('Error verificando licencia:', e);
+        if (cacheLic === email) autorizado = true; // Tolerancia offline
+      }
+    }
+
+    if (!autorizado) {
+      uid = null;
+      localStorage.removeItem('cot_belleza_lic_ok');
+      $('vLog')?.classList.add('hd');
+      $('vApp')?.classList.add('hd');
+      $('noAuthView')?.classList.remove('hd');
+      $('noAuthMail').textContent = motivoVencido ? `${email} (Suscripción vencida)` : email;
+      const msg = motivoVencido
+        ? `Hola, mi suscripción mensual del Cotizador de Belleza & Bienestar venció y deseo renovarla para el correo: ${email}`
+        : `Hola, quiero activar mi licencia del Cotizador de Belleza & Bienestar para el correo: ${email}`;
+      $('btnSolicitarLic').href = 'https://' + 'api.whatsapp' + '.com/send?phone=' + MI_WHATSAPP_VENTAS + '&text=' + encodeURIComponent(msg);
+      return;
+    }
+
+    localStorage.setItem('cot_belleza_lic_ok', email);
+    if (!panelYaAbierto) {
+      abrirPanelUsuario();
+    }
   });
-  window.addEventListener('beforeunload', () => marcarPresencia(false));
-  }
-});
 }
 
 
