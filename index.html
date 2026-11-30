@@ -1419,6 +1419,28 @@ function actualizarBadgeCorrelativo() {
   }
 }
 
+async function ajustarStockProductos(listaItems, factor) {
+  if (!uid || !Array.isArray(listaItems) || !listaItems.length) return;
+  let huboCambio = false;
+
+  listaItems.forEach(item => {
+    const nomItem = (item.nom || item.cat || '').trim().toLowerCase();
+    const cant = parseFloat(item.cant || item.can) || 0;
+    if (!nomItem || cant <= 0) return;
+
+    const prod = (cfg.hers || []).find(h => (h.nom || '').trim().toLowerCase() === nomItem);
+    if (prod) {
+      const actual = parseFloat(prod.stock) || 0;
+      prod.stock = Math.max(0, actual + (cant * factor));
+      huboCambio = true;
+    }
+  });
+
+  if (huboCambio) {
+    await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+  }
+}
+
 
 function renderHist() {
   $('hCnt').textContent = cots.length;
@@ -1448,16 +1470,36 @@ function renderHist() {
     bx.appendChild(d);
   });
   bx.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { cargarCotizacion(cots.at(+b.dataset.load)); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-  bx.querySelectorAll('[data-pag]').forEach(b => b.onclick = () => db.collection('users').doc(uid).collection('cotizaciones').doc(b.dataset.pag).update({ pagado: b.dataset.st !== '1' }));
+  bx.querySelectorAll('[data-pag]').forEach(b => b.onclick = async () => {
+    const estabaPagado = b.dataset.st === '1';
+    const nuevoPagado = !estabaPagado;
+    const cotAfectada = cots.find(x => x.id === b.dataset.pag);
+
+    await db.collection('users').doc(uid).collection('cotizaciones').doc(b.dataset.pag).update({
+      pagado: nuevoPagado
+    });
+
+    if (cotAfectada && cotAfectada.hers && cotAfectada.hers.length) {
+      await ajustarStockProductos(cotAfectada.hers, nuevoPagado ? -1 : 1);
+    }
+  });
   bx.querySelectorAll('[data-w]').forEach(b => b.onclick = () => enviarWhatsApp(cots.at(+b.dataset.w)));
   bx.querySelectorAll('[data-p]').forEach(b => b.onclick = () => generarPDFPresupuesto(cots.at(+b.dataset.p), false));
-  bx.querySelectorAll('[data-anu]').forEach(b => b.onclick = () => {
+  bx.querySelectorAll('[data-anu]').forEach(b => b.onclick = async () => {
     const yaAnulado = b.dataset.st === '1';
-    if (!confirm(yaAnulado ? '¿Reactivar este presupuesto?' : '¿Anular este presupuesto? No se eliminará del historial, pero quedará marcado como ANULADO y no sumará en estadísticas ni en órdenes de compra.')) return;
-    db.collection('users').doc(uid).collection('cotizaciones').doc(b.dataset.anu).update({
+    if (!confirm(yaAnulado ? '¿Reactivar este presupuesto?' : '¿Anular este presupuesto? No se eliminará del historial, pero quedará marcado como ANULADO y no sumará en estadísticas.')) return;
+
+    const cotAfectada = cots.find(x => x.id === b.dataset.anu);
+    const estabaPagado = cotAfectada && cotAfectada.pagado === true;
+
+    await db.collection('users').doc(uid).collection('cotizaciones').doc(b.dataset.anu).update({
       anulado: !yaAnulado,
       pagado: false
     });
+
+    if (!yaAnulado && estabaPagado && cotAfectada.hers && cotAfectada.hers.length) {
+      await ajustarStockProductos(cotAfectada.hers, 1);
+    }
   });
   actualizarBadgeCorrelativo();
 }
@@ -1667,8 +1709,14 @@ function renderCfgLists() {
   const hl = $('cfgHerLst'); hl.innerHTML = '';
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
-    const r = document.createElement('div'); r.className = 'lrow'; r.style.marginBottom = '5px';
-    r.innerHTML = `<input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.8rem"><input type="number" value="${h.pre}" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.8rem;max-width:105px"><button type="button" class="bm bdel" data-dh="${i}">✕</button>`;
+    const stockActual = parseFloat(h.stock) || 0;
+    const colorStock = stockActual <= 2 ? '#dc2626' : '#065f46';
+    const r = document.createElement('div'); r.className = 'lrow'; r.style.marginBottom = '5px'; r.style.gap = '5px';
+    r.innerHTML = `
+      <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.8rem;flex:1">
+      <input type="number" value="${h.pre}" placeholder="Gs." title="Precio de venta" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.8rem;max-width:95px">
+      <input type="number" value="${stockActual}" placeholder="Stock" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.8rem;max-width:68px;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}">
+      <button type="button" class="bm bdel" data-dh="${i}">✕</button>`;
     hl.appendChild(r);
   });
   hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
@@ -1676,7 +1724,6 @@ function renderCfgLists() {
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
-  prepararTabsCatalogoAdmin();
 }
 
 
@@ -1792,10 +1839,13 @@ $('bSav').onclick = async () => {
 
 $('comFec').valueAsDate = new Date();
 ['comCan', 'comPru'].forEach(id => $(id).oninput = () => $('comTot').textContent = gs((parseFloat($('comCan').value) || 0) * (parseFloat($('comPru').value) || 0)));
+if ($('comCat')) $('comCat').setAttribute('list', 'dlHers');
+
 $('bAddCom').onclick = async () => {
   const cat = $('comCat').value.trim(), can = parseFloat($('comCan').value) || 0, pru = parseFloat($('comPru').value) || 0;
   if (!cat || can <= 0 || pru <= 0) { alert('Completa concepto, cantidad y precio'); return; }
   await db.collection('users').doc(uid).collection('compras').add({ ts: Date.now(), fec: $('comFec').value, cat, can, pru, mon: can * pru });
+  await ajustarStockProductos([{ nom: cat, cant: can }], 1);
   $('comCat').value = ''; $('comCan').value = '1'; $('comPru').value = ''; $('comTot').textContent = 'Gs. 0';
 };
 
@@ -1808,7 +1858,7 @@ $('bAddMat').onclick = () => {
   renderCfgLists();
 };
 
-$('bAddHerCfg').onclick = () => { const nom = $('newHerNom').value.trim(), pre = parseFloat($('newHerPre').value) || 0; if (!nom) return; cfg.hers.push({ nom, pre }); $('newHerNom').value = ''; $('newHerPre').value = ''; renderCfgLists(); };
+$('bAddHerCfg').onclick = () => { const nom = $('newHerNom').value.trim(), pre = parseFloat($('newHerPre').value) || 0; if (!nom) return; cfg.hers.push({ nom, pre, stock: 0 }); $('newHerNom').value = ''; $('newHerPre').value = ''; renderCfgLists(); };
 if ($('busqMat')) $('busqMat').oninput = renderCfgLists;
 if ($('busqHer')) $('busqHer').oninput = renderCfgLists;
 
