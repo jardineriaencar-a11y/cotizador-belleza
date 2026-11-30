@@ -1620,8 +1620,10 @@ document.addEventListener('click', e => {
   if ($('navMenu') && !$('navMenu').classList.contains('hd') && !$('navMenu').contains(e.target)) $('navMenu').classList.add('hd');
 });
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
-  ['secCot','secHis','secCom', 'secOrd', 'secCat', 'secEst', 'secCfg', 'secAdm'].forEach(s => $(s).classList.add('hd'));
-$(b.dataset.sec).classList.remove('hd'); $('navMenu').classList.add('hd'); $('secSub').textContent = b.textContent.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '');
+  ['secCot','secHis','secCom', 'secOrd', 'secCat', 'secEst', 'secCfg', 'secAdm', 'secRes'].forEach(s => $(s)?.classList.add('hd'));
+  $(b.dataset.sec)?.classList.remove('hd');
+  $('navMenu').classList.add('hd');
+  $('secSub').textContent = b.textContent.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '');
 });
 
 $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHers(); };
@@ -2216,24 +2218,27 @@ function renderReservasOwner() {
     window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
   });
 
-  bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = async () => {
+  bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = () => {
     const r = reservasOwner[+b.dataset.rescan];
     if (!r) return;
     const motivo = prompt(`Escribe el motivo de cancelación para ${r.cli} (ej: Horario no disponible):`);
     if (motivo === null) return;
 
     const motivoLimpio = motivo.trim() || 'Por motivos de agenda';
-    await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({
-      estado: 'cancelada',
-      motivoCancelacion: motivoLimpio
-    }).catch(() => {});
 
     let tel = (r.tel || '').replace(/\D/g, '');
     if (tel.startsWith('0')) tel = '595' + tel.slice(1);
     else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
 
     const msg = `Hola *${r.cli}*, te saludamos de *${cfg.tallNom || 'nuestro centro'}*. 🌿\n\nTe avisamos que tu solicitud de turno para el *${r.fec}* a las *${r.hora}* fue cancelada.\n📌 *Motivo:* ${motivoLimpio}\n\nSi deseas reagendar para otro horario, escribinos por aquí. ¡Disculpa las molestias!`;
-    window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
+    const urlWa = 'https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg);
+
+    db.collection('users').doc(uid).collection('reservas').doc(r.id).update({
+      estado: 'cancelada',
+      motivoCancelacion: motivoLimpio
+    }).catch(() => {});
+
+    window.open(urlWa, '_blank');
   });
 }
 
