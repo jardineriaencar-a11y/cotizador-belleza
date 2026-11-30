@@ -282,8 +282,25 @@
             <label style="margin:0">Datos del Cliente y Turno</label>
             <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Presupuesto N° 0001</span>
           </div>
-          <div class="row2"><input type="text" id="cNom" placeholder="Nombre del cliente"><input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)"></div>
-          <div class="row2" style="margin-bottom:0"><input type="text" id="cMue" placeholder="Paquete / Motivo (Ej: Día de Spa, Novia)"><input type="text" id="cDir" placeholder="Fecha / Horario sugerido o Domicilio"></div>
+          <div class="row2">
+            <input type="text" id="cNom" placeholder="Nombre del cliente">
+            <input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)">
+          </div>
+          <div class="fg" style="margin-bottom:8px">
+            <input type="text" id="cDir" placeholder="Dirección o lugar (Ej: En el local / Barrio, calle...)">
+          </div>
+          <div class="row2" style="margin-bottom:0">
+            <div>
+              <label style="font-size:.75rem;color:#065f46">📅 Fecha del Turno</label>
+              <input type="date" id="cFecTurno">
+            </div>
+            <div>
+              <label style="font-size:.75rem;color:#065f46">⏰ Horario Disponible</label>
+              <select id="cHoraTurno"><option value="">Elige fecha...</option></select>
+            </div>
+          </div>
+          <div id="cHoraInfo" style="font-size:.74rem;color:#047857;margin-top:4px"></div>
+          <input type="hidden" id="cMue" value="">
         </div>
 
         <div class="pl">
@@ -292,8 +309,8 @@
             <span style="font-size:.78rem;color:#047857;font-weight:700" id="lblM2Tot">⏱️ 0 min • Gs. 0</span>
           </div>
           <datalist id="dlMats"></datalist>
-          <div id="modCont" style="max-height:460px;overflow-y:auto;padding-right:4px"></div>
-          <button type="button" class="bm" style="background:#047857;width:100%;margin-top:6px" id="bAddMod">➕ Agregar otro bloque / persona (Ej: Ritual Facial, Acompañante)</button>
+          <div id="modCont" style="max-height:420px;overflow-y:auto;padding-right:4px"></div>
+          <button type="button" class="bm badd" style="background:#065f46" id="bAddServSimple">+ Agregar servicio o tratamiento</button>
         </div>
 
         <div class="pl" style="background:#fafaf9;border-color:#d6d3d1">
@@ -1007,25 +1024,20 @@ function fmtDuracion(mins) {
 
 function actualizarM2EnVivo() {
   let totMin = 0, totGs = 0;
-  mods.forEach((mod, mi) => {
-    let minMod = 0, gsMod = 0;
-    (mod.pzas || []).forEach((p, pi) => {
-      const ses = parseFloat(p.cant) || 0;
-      const dur = parseFloat(p.ancho) || 0;
-      const pre = parseFloat(p.alto) || 0;
-      const subMin = ses * dur;
-      const subGs = ses * pre;
-      minMod += subMin;
-      gsMod += subGs;
-      const lblP = document.getElementById(`m2p_${mi}_${pi}`);
-      if (lblP) lblP.textContent = `${subMin} min • ${gs(subGs)}`;
-    });
-    totMin += minMod;
-    totGs += gsMod;
-    const lblM = document.getElementById(`m2m_${mi}`);
-    if (lblM) lblM.textContent = `${minMod} min • ${gs(gsMod)}`;
+  if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: [] }];
+  (mods[0].pzas || []).forEach((p, pi) => {
+    const ses = parseFloat(p.cant) || 0;
+    const dur = parseFloat(p.ancho) || 0;
+    const pre = parseFloat(p.alto) || 0;
+    const subMin = ses * dur;
+    const subGs = ses * pre;
+    totMin += subMin;
+    totGs += subGs;
+    const lblP = document.getElementById(`m2p_0_${pi}`);
+    if (lblP) lblP.textContent = `${subMin} min • ${gs(subGs)}`;
   });
   if ($('lblM2Tot')) $('lblM2Tot').textContent = `⏱️ ${totMin} min • ${gs(totGs)}`;
+  if (typeof actualizarHorariosCotizador === 'function') actualizarHorariosCotizador();
 }
 
 function renderMods() {
@@ -1036,96 +1048,71 @@ function renderMods() {
   if (!c) return;
   c.innerHTML = '';
 
-  mods.forEach((mod, mi) => {
-    if (!mod.pzas) mod.pzas = [];
-    if (!mod.pzas.length) mod.pzas.push({ nom: '', matNom: '', matIdx: '', cant: 1, ancho: 60, alto: 0 });
-    if (mod.abierto === undefined) mod.abierto = true;
+  if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: [] }];
+  if (!mods[0].pzas) mods[0].pzas = [];
 
-    let minMod = 0, gsMod = 0;
-    mod.pzas.forEach(p => {
-      minMod += (parseFloat(p.cant) || 0) * (parseFloat(p.ancho) || 0);
-      gsMod += (parseFloat(p.cant) || 0) * (parseFloat(p.alto) || 0);
-    });
-
-    const box = document.createElement('div');
-    box.style.cssText = 'border:1.5px solid #10b981;background:#f0fdf4;border-radius:10px;padding:9px;margin-bottom:10px';
-
-    let pzasHtml = '';
-    mod.pzas.forEach((p, pi) => {
-      const servNom = p.nom || p.matNom || '';
-      const subMin = (parseFloat(p.cant) || 0) * (parseFloat(p.ancho) || 0);
-      const subGs = (parseFloat(p.cant) || 0) * (parseFloat(p.alto) || 0);
-      pzasHtml += `<div class="pbox" style="background:#fff;margin-bottom:6px">
-        <div class="lrow" style="margin-bottom:6px">
-          <input type="text" list="dlMats" value="${servNom.replace(/"/g, '&quot;')}" placeholder="🔍 Buscar o escribir servicio..." data-mi="${mi}" data-pi="${pi}" data-pk="servSearch" style="padding:6px;font-size:.83rem;font-weight:600">
-          <span id="m2p_${mi}_${pi}" style="font-size:.76rem;font-weight:700;color:#065f46;white-space:nowrap">${subMin} min • ${gs(subGs)}</span>
-          <button type="button" class="bm bdel" data-delp="${mi}:${pi}">✕</button>
-        </div>
-        <div class="row3">
-          <div><label style="font-size:.72rem">Sesiones</label><input type="number" value="${p.cant}" placeholder="Cant" min="1" data-mi="${mi}" data-pi="${pi}" data-pk="cant" style="padding:6px;font-size:.82rem"></div>
-          <div><label style="font-size:.72rem">Duración (min)</label><input type="number" value="${p.ancho}" placeholder="min" min="0" step="5" data-mi="${mi}" data-pi="${pi}" data-pk="ancho" style="padding:6px;font-size:.82rem"></div>
-          <div><label style="font-size:.72rem">Precio Sesión (Gs.)</label><input type="number" value="${p.alto}" placeholder="Gs." min="0" step="5000" data-mi="${mi}" data-pi="${pi}" data-pk="alto" style="padding:6px;font-size:.82rem"></div>
-        </div>
+  mods[0].pzas.forEach((p, pi) => {
+    const servNom = p.nom || p.matNom || '';
+    const subMin = (parseFloat(p.cant) || 0) * (parseFloat(p.ancho) || 0);
+    const subGs = (parseFloat(p.cant) || 0) * (parseFloat(p.alto) || 0);
+    const row = document.createElement('div');
+    row.className = 'pbox';
+    row.style.cssText = 'background:#fff;margin-bottom:7px;border:1px solid #d6d3d1';
+    row.innerHTML = `
+      <div class="lrow" style="margin-bottom:6px">
+        <input type="text" list="dlMats" value="${servNom.replace(/"/g, '&quot;')}" placeholder="🔍 Buscar o escribir servicio..." data-pi="${pi}" data-pk="servSearch" style="padding:6px 8px;font-size:.84rem;font-weight:600">
+        <span id="m2p_0_${pi}" style="font-size:.76rem;font-weight:700;color:#065f46;white-space:nowrap">${subMin} min • ${gs(subGs)}</span>
+        <button type="button" class="bm bdel" data-delp="${pi}" style="padding:6px 9px">✕</button>
+      </div>
+      <div class="row3" style="margin-bottom:0">
+        <div><label style="font-size:.71rem">Sesiones</label><input type="number" value="${p.cant}" min="1" data-pi="${pi}" data-pk="cant" style="padding:6px;font-size:.82rem"></div>
+        <div><label style="font-size:.71rem">Duración (min)</label><input type="number" value="${p.ancho}" min="0" step="5" data-pi="${pi}" data-pk="ancho" style="padding:6px;font-size:.82rem"></div>
+        <div><label style="font-size:.71rem">Precio Sesión (Gs.)</label><input type="number" value="${p.alto}" min="0" step="5000" data-pi="${pi}" data-pk="alto" style="padding:6px;font-size:.82rem"></div>
       </div>`;
-    });
-
-    const phTexto = mod.ph || (mi === 0 ? 'Ej: Sesión Principal / Ritual Spa' : 'Ej: Tratamiento Facial / Acompañante ' + (mi + 1));
-    const flecha = mod.abierto ? '▾' : '▸';
-    const resumenCerrado = mod.abierto ? '' : `<span style="font-size:.74rem;color:#78716c;white-space:nowrap">(${mod.pzas.length} serv.)</span>`;
-
-    box.innerHTML = `
-      <div class="lrow" style="margin-bottom:${mod.abierto ? '7px' : '0'};align-items:center;gap:6px">
-        <button type="button" class="bm" data-togmod="${mi}" style="background:#10b981;color:#fff;font-weight:900;padding:5px 9px;min-width:30px">${flecha}</button>
-        <input type="text" value="${(mod.nom || '').replace(/"/g, '&quot;')}" placeholder="${phTexto}" data-modnom="${mi}" style="padding:6px 8px;font-size:.85rem;font-weight:700;background:#fff;border:1px solid #10b981;color:#065f46">
-        ${resumenCerrado}
-        <span id="m2m_${mi}" style="font-size:.78rem;font-weight:700;color:#047857;white-space:nowrap">${minMod} min • ${gs(gsMod)}</span>
-        ${mods.length > 1 ? `<button type="button" class="bm bdel" data-delmod="${mi}">🗑️</button>` : ''}
-      </div>
-      <div class="${mod.abierto ? '' : 'hd'}">
-        <div>${pzasHtml}</div>
-        <button type="button" class="bm" style="background:#065f46;width:100%;padding:7px;font-size:.8rem;margin-top:2px" data-addp="${mi}">+ Agregar servicio a este bloque</button>
-      </div>
-    `;
-    c.appendChild(box);
+    c.appendChild(row);
   });
 
-  c.querySelectorAll('[data-togmod]').forEach(b => b.onclick = () => { const idx = +b.dataset.togmod; mods[idx].abierto = !mods[idx].abierto; renderMods(); });
-  c.querySelectorAll('[data-modnom]').forEach(el => el.oninput = e => { mods[+e.target.dataset.modnom].nom = e.target.value; calc(); });
   c.querySelectorAll('[data-pi]').forEach(el => {
     el.oninput = e => {
-      const mi = +e.target.dataset.mi, pi = +e.target.dataset.pi, k = e.target.dataset.pk;
+      const pi = +e.target.dataset.pi, k = e.target.dataset.pk;
       if (k === 'servSearch') {
         const val = e.target.value;
-        mods[mi].pzas[pi].nom = val;
-        mods[mi].pzas[pi].matNom = val;
+        mods[0].pzas[pi].nom = val;
+        mods[0].pzas[pi].matNom = val;
         const foundIdx = cfg.mats.findIndex(m => m.nom.toLowerCase() === val.trim().toLowerCase());
         if (foundIdx >= 0) {
-          mods[mi].pzas[pi].matIdx = foundIdx;
-          mods[mi].pzas[pi].ancho = cfg.mats[foundIdx].anc || 60;
-          mods[mi].pzas[pi].alto = cfg.mats[foundIdx].pre || 0;
+          mods[0].pzas[pi].matIdx = foundIdx;
+          mods[0].pzas[pi].ancho = cfg.mats[foundIdx].anc || 60;
+          mods[0].pzas[pi].alto = cfg.mats[foundIdx].pre || 0;
           const box = e.target.closest('.pbox');
           if (box) {
             const inpDur = box.querySelector('[data-pk="ancho"]');
             const inpPre = box.querySelector('[data-pk="alto"]');
-            if (inpDur) inpDur.value = mods[mi].pzas[pi].ancho;
-            if (inpPre) inpPre.value = mods[mi].pzas[pi].alto;
+            if (inpDur) inpDur.value = mods[0].pzas[pi].ancho;
+            if (inpPre) inpPre.value = mods[0].pzas[pi].alto;
           }
         }
       } else {
-        mods[mi].pzas[pi][k] = e.target.value;
+        mods[0].pzas[pi][k] = e.target.value;
       }
       actualizarM2EnVivo();
       calc();
     };
   });
-  c.querySelectorAll('[data-addp]').forEach(b => b.onclick = () => { const idx = +b.dataset.addp; mods[idx].abierto = true; mods[idx].pzas.push({ nom: '', matNom: '', matIdx: '', cant: 1, ancho: 60, alto: 0 }); renderMods(); });
-  c.querySelectorAll('[data-delp]').forEach(b => b.onclick = () => { const [mi, pi] = b.dataset.delp.split(':').map(Number); mods[mi].pzas.splice(pi, 1); renderMods(); calc(); });
-  c.querySelectorAll('[data-delmod]').forEach(b => b.onclick = () => { mods.splice(+b.dataset.delmod, 1); renderMods(); calc(); });
+
+  c.querySelectorAll('[data-delp]').forEach(b => b.onclick = () => {
+    mods[0].pzas.splice(+b.dataset.delp, 1);
+    renderMods();
+    calc();
+  });
+
+  actualizarM2EnVivo();
 }
 
-if ($('bAddMod')) {
-  $('bAddMod').onclick = () => {
-    mods.push({ nom: '', abierto: true, pzas: [{ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 }] });
+if ($('bAddServSimple')) {
+  $('bAddServSimple').onclick = () => {
+    if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: [] }];
+    mods[0].pzas.push({ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 });
     renderMods();
     calc();
   };
@@ -1885,6 +1872,10 @@ if ($('compTipo')) $('compTipo').onchange = calc;
 $('bClr').onclick = () => {
   reservaIdEnCotizador = null;
   ['cNom', 'cTel', 'cMue', 'cDir'].forEach(id => $(id).value = '');
+  if ($('cFecTurno')) $('cFecTurno').value = '';
+  if ($('cHoraTurno')) $('cHoraTurno').innerHTML = '<option value="">Elige fecha...</option>';
+  if ($('cHoraInfo')) $('cHoraInfo').textContent = '';
+
   mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: [{ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 }] }];
   hers = [{ nom: '', cant: 1, pre: 0 }];
   if ($('compTipo')) $('compTipo').value = 'gs';
@@ -1907,7 +1898,9 @@ $('bClr').onclick = () => {
 $('bSav').onclick = async () => {
   if (!uid) { alert('⚠️ Inicia sesión primero para guardar.'); return; }
   const cliVal = ($('cNom')?.value || '').trim();
-  const mueVal = ($('cMue')?.value || '').trim();
+  const dirVal = ($('cDir')?.value || '').trim();
+  const fecTurnoIso = $('cFecTurno')?.value || '';
+  const horaTurno = $('cHoraTurno')?.value || '';
   const pzasValidas = obtenerTodasLasPzas(mods).filter(p => (parseFloat(p.cant) || 0) > 0 && ((p.nom || p.matNom || '').trim() || (parseFloat(p.alto) || 0) > 0));
   const hersValidas = (hers || []).filter(h => (h.nom || '').trim() && (parseFloat(h.cant) || 0) > 0);
 
@@ -1916,19 +1909,24 @@ $('bSav').onclick = async () => {
     $('cNom')?.focus();
     return;
   }
-  if (!mueVal) {
-    alert('Por favor, ingresa el Nombre del paquete o motivo antes de guardar.');
-    $('cMue')?.focus();
-    return;
-  }
   if (!pzasValidas.length && !hersValidas.length) {
-    alert('Agrega al menos una pieza con medidas (ancho y alto) o un herraje antes de guardar el presupuesto.');
+    alert('Agrega al menos un servicio o producto antes de guardar el presupuesto.');
     return;
   }
+
+  let fecTurnoFmt = '';
+  if (fecTurnoIso) {
+    const [yy, mm, dd] = fecTurnoIso.split('-');
+    fecTurnoFmt = `${dd}/${mm}/${yy}`;
+  }
+  const mueAuto = fecTurnoFmt
+    ? `Turno ${fecTurnoFmt}${horaTurno ? ' (' + horaTurno + ')' : ''}`
+    : ($('cMue')?.value.trim() || 'Servicios de Bienestar');
+
   try {
-    const modsLimpios = mods.map((m, i) => ({
-      nom: (m.nom || '').trim() || `Módulo ${i + 1}`,
-      pzas: (m.pzas || []).map(p => ({
+    const modsLimpios = [{
+      nom: mueAuto,
+      pzas: (mods[0]?.pzas || []).map(p => ({
         nom: p.nom || '',
         matNom: p.matNom || '',
         matIdx: p.matIdx === undefined ? '' : p.matIdx,
@@ -1936,7 +1934,7 @@ $('bSav').onclick = async () => {
         ancho: p.ancho || '',
         alto: p.alto || ''
       }))
-    }));
+    }];
     const pzasLimpias = obtenerTodasLasPzas(modsLimpios);
     const hersLimpios = hers.map(h => ({ nom: h.nom || '', cant: h.cant || 1, pre: h.pre || 0 }));
     const numCot = await reservarSiguienteNumero('cot');
@@ -1944,10 +1942,13 @@ $('bSav').onclick = async () => {
     await db.collection('users').doc(uid).collection('cotizaciones').add({
       ts: Date.now(),
       fec: new Date().toLocaleDateString('es-PY'),
-      cli: $('cNom').value.trim(),
+      cli: cliVal,
       tel: $('cTel').value.trim(),
-      mue: $('cMue').value.trim(),
-      dir: $('cDir').value.trim(),
+      mue: mueAuto,
+      dir: dirVal,
+      fecTurnoIso: fecTurnoIso,
+      fecTurno: fecTurnoFmt,
+      horaTurno: horaTurno,
       compTipo: $('compTipo')?.value || 'gs',
       num: numCot,
       compVal: parseFloat($('compVal')?.value) || 0,
@@ -1959,6 +1960,7 @@ $('bSav').onclick = async () => {
       pzas: pzasLimpias,
       hers: hersLimpios
     });
+    
     proxNumCot = numCot + 1;
     if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(proxNumCot);
 
@@ -2427,6 +2429,50 @@ function actualizarResumenPublico() {
   actualizarHorariosPublicos();
 }
 
+function actualizarHorariosCotizador() {
+  const sel = $('cHoraTurno');
+  const info = $('cHoraInfo');
+  const fecStr = $('cFecTurno')?.value;
+  if (!sel || !fecStr) {
+    if (sel) sel.innerHTML = '<option value="">Selecciona fecha...</option>';
+    if (info) info.textContent = '';
+    return;
+  }
+
+  const horaPrevia = sel.value;
+  const resServ = calcularResumenServicios(obtenerTodasLasPzas(mods));
+  const durNecesaria = resServ.minTot > 0 ? resServ.minTot : 60;
+
+  const [y, m, d] = fecStr.split('-').map(Number);
+  const fechaObj = new Date(y, m - 1, d);
+  const diaSem = fechaObj.getDay();
+  const diasHab = Array.isArray(cfg.resDiasSem) ? cfg.resDiasSem.map(Number) : [];
+
+  if (!diasHab.includes(diaSem)) {
+    sel.innerHTML = '<option value="">Día no laborable</option>';
+    if (info) info.textContent = '⚠️ Según tu configuración, el local está cerrado este día.';
+    return;
+  }
+
+  const minIni = horaAMin(cfg.resHoraIni || '08:00');
+  const minFin = horaAMin(cfg.resHoraFin || '19:00');
+  let opts = '<option value="">-- Elige horario --</option>';
+  let count = 0;
+
+  for (let h = minIni; h + durNecesaria <= minFin; h += 30) {
+    const rango = `${minAHora(h)} a ${minAHora(h + durNecesaria)}`;
+    opts += `<option value="${rango}">${rango} (${durNecesaria} min)</option>`;
+    count++;
+  }
+
+  sel.innerHTML = count > 0 ? opts : '<option value="">Sin bloques para esta duración</option>';
+  if (horaPrevia && Array.from(sel.options).some(o => o.value === horaPrevia)) sel.value = horaPrevia;
+  if (info) info.textContent = count > 0 ? `⏱️ Bloques calculados para ${fmtDuracion(durNecesaria)}` : '';
+}
+
+if ($('cFecTurno')) $('cFecTurno').onchange = actualizarHorariosCotizador;
+
+
 function actualizarHorariosPublicos() {
   const sel = $('resPubHora');
   const horaPrevia = sel.value;
@@ -2653,22 +2699,19 @@ function renderReservasOwner() {
 
     if ($('cNom')) $('cNom').value = r.cli || '';
     if ($('cTel')) $('cTel').value = r.tel || '';
-    if ($('cMue')) $('cMue').value = `Reserva Web - ${r.fec} (${r.hora})`;
-    if ($('cDir')) $('cDir').value = `${r.fec} ${r.hora} - ${r.dir || r.mod}`;
+    if ($('cDir')) $('cDir').value = r.dir || r.mod || '';
+    if ($('cMue')) $('cMue').value = `Turno ${r.fec} (${r.hora})`;
     if ($('fle')) $('fle').value = r.viat || 0;
-
-    mods = [{
-      nom: `Turno ${r.fec} (${r.hora})`,
-      abierto: true,
-      pzas: (r.servs || []).map(s => ({
-        nom: s.nom,
-        matNom: s.nom,
-        matIdx: '',
-        cant: s.cant || 1,
-        ancho: s.ancho || 60,
-        alto: s.alto || 0
-      }))
-    }];
+    if ($('cFecTurno') && r.fecIso) {
+      $('cFecTurno').value = r.fecIso;
+      actualizarHorariosCotizador();
+      if ($('cHoraTurno') && r.hora) {
+        if (!Array.from($('cHoraTurno').options).some(o => o.value === r.hora)) {
+          $('cHoraTurno').insertAdjacentHTML('beforeend', `<option value="${r.hora}">${r.hora}</option>`);
+        }
+        $('cHoraTurno').value = r.hora;
+      }
+    }
 
     hers = (r.hers || []).map(h => ({
       nom: h.nom,
@@ -2685,6 +2728,8 @@ function renderReservasOwner() {
     $('secCot')?.classList.remove('hd');
     if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+
   });
 
   bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = async () => {
