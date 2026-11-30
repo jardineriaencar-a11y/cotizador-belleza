@@ -1628,6 +1628,7 @@ $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHe
 ['compVal', 'fle', 'mar'].forEach(id => { if ($(id)) $(id).oninput = calc; });
 if ($('compTipo')) $('compTipo').onchange = calc;
 $('bClr').onclick = () => {
+  reservaIdEnCotizador = null;
   ['cNom', 'cTel', 'cMue', 'cDir'].forEach(id => $(id).value = '');
   mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: [{ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 }] }];
   hers = [{ nom: '', cant: 1, pre: 0 }];
@@ -1705,6 +1706,14 @@ $('bSav').onclick = async () => {
     });
     proxNumCot = numCot + 1;
     if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(proxNumCot);
+
+    if (reservaIdEnCotizador) {
+      await db.collection('users').doc(uid).collection('reservas').doc(reservaIdEnCotizador).update({
+        estado: 'convertida',
+        presupuestoNum: numCot
+      }).catch(() => {});
+      reservaIdEnCotizador = null;
+    }
 
     $('bClr').click();
     alert(`✅ Presupuesto N° ${fmtCorrelativo(numCot)} guardado`);
@@ -2084,6 +2093,7 @@ async function enviarSolicitudReservaPublica(ownerUid) {
 
 let reservasOwner = [];
 let unsubReservasOwner = null;
+let reservaIdEnCotizador = null;
 
 function cargarReservasOwner() {
   if (!uid) return;
@@ -2092,7 +2102,7 @@ function cargarReservasOwner() {
     .orderBy('creadoEn', 'desc')
     .onSnapshot(snap => {
       reservasOwner = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => r.estado === 'pendiente').length;
+  if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => !r.estado || r.estado === 'pendiente' || r.estado === 'confirmada').length;
       renderReservasOwner();
     }, e => {
       console.error('Error escuchando reservas:', e);
@@ -2110,16 +2120,23 @@ function renderReservasOwner() {
   }
 
   reservasOwner.forEach((r, idx) => {
-    const esPend = r.estado === 'pendiente';
-    const badge = esPend
-      ? '<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">⏳ PENDIENTE</span>'
-      : '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">✅ CONVERTIDA</span>';
+    const est = r.estado || 'pendiente';
+    let badge = '<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">⏳ PENDIENTE</span>';
+    if (est === 'confirmada') {
+      badge = '<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">📲 CONFIRMADA</span>';
+    } else if (est === 'convertida') {
+      badge = '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">✅ CONVERTIDA</span>';
+    } else if (est === 'cancelada') {
+      badge = '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">🚫 CANCELADA</span>';
+    }
 
     const detServs = (r.servs || []).map(s => `<div>• <strong>${s.cant}×</strong> ${s.nom} <span style="color:#78716c">(${s.ancho} min)</span></div>`).join('');
     const detHers = (r.hers || []).map(h => `<div>• <strong>${h.cant}×</strong> ${h.nom}</div>`).join('');
 
     const d = document.createElement('div');
     d.className = 'hit';
+    if (est === 'cancelada') d.style.opacity = '0.68';
+
     d.innerHTML = `
       <div class="hhd">
         <span>👤 ${r.cli} <span style="font-weight:400;color:#57534e">(${r.tel})</span></span>
@@ -2134,16 +2151,18 @@ function renderReservasOwner() {
         <div style="margin-top:4px;font-weight:700;color:#065f46">⏱️ ${fmtDuracion(r.durTot || 0)} • Total estimado: ${gs(r.total || 0)}</div>
       </div>
       <div class="hacts" style="margin-top:8px">
-        <button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>
-        <button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>
-        <button type="button" class="bm bdel" data-resdel="${idx}">🗑️</button>
+        ${est !== 'cancelada' ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
+        ${est !== 'cancelada' ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
+        ${est !== 'cancelada' && est !== 'convertida' ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
       </div>`;
     bx.appendChild(d);
   });
 
-  bx.querySelectorAll('[data-rescot]').forEach(b => b.onclick = async () => {
+  bx.querySelectorAll('[data-rescot]').forEach(b => b.onclick = () => {
     const r = reservasOwner[+b.dataset.rescot];
     if (!r) return;
+
+    reservaIdEnCotizador = r.id || null;
 
     if ($('cNom')) $('cNom').value = r.cli || '';
     if ($('cTel')) $('cTel').value = r.tel || '';
@@ -2175,19 +2194,20 @@ function renderReservasOwner() {
     calc();
     bloquearCotizador(false);
 
-    if (r.estado === 'pendiente' && r.id) {
-      await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({ estado: 'convertida' }).catch(() => {});
-    }
-
     ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes'].forEach(s => $(s)?.classList.add('hd'));
     $('secCot')?.classList.remove('hd');
     if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = () => {
+  bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = async () => {
     const r = reservasOwner[+b.dataset.reswa];
     if (!r) return;
+
+    if (r.id && (r.estado === 'pendiente' || !r.estado)) {
+      await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({ estado: 'confirmada' }).catch(() => {});
+    }
+
     let tel = (r.tel || '').replace(/\D/g, '');
     if (tel.startsWith('0')) tel = '595' + tel.slice(1);
     else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
@@ -2195,10 +2215,10 @@ function renderReservasOwner() {
     window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
   });
 
-  bx.querySelectorAll('[data-resdel]').forEach(b => b.onclick = async () => {
-    const r = reservasOwner[+b.dataset.resdel];
-    if (!r || !confirm(`¿Eliminar la solicitud de ${r.cli}?`)) return;
-    await db.collection('users').doc(uid).collection('reservas').doc(r.id).delete();
+  bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = async () => {
+    const r = reservasOwner[+b.dataset.rescan];
+    if (!r || !confirm(`¿Cancelar la solicitud de turno de ${r.cli}?`)) return;
+    await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({ estado: 'cancelada' }).catch(() => {});
   });
 }
 
