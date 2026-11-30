@@ -1843,6 +1843,107 @@ async function iniciarModoReservaPublica(ownerUid) {
   }
 }
 
+let resPubTabActiva = 'servs';
+
+function prepararTabsCatalogoPublico() {
+  const contS = $('resPubServs');
+  const contH = $('resPubHers');
+  const wrapH = $('resPubHMapWrap');
+  if (!contS || !contH) return;
+
+  const tieneHers = (resPubCfg?.hers || []).length > 0;
+
+  if (!$('resPubTabsBar')) {
+    const bar = document.createElement('div');
+    bar.id = 'resPubTabsBar';
+    bar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px';
+    bar.innerHTML = `
+      <button type="button" id="tabPubServs" style="padding:10px;border-radius:10px;border:1.5px solid #065f46;font-weight:700;font-size:.85rem;cursor:pointer;transition:.2s">
+        💆 Servicios
+      </button>
+      <button type="button" id="tabPubHers" style="padding:10px;border-radius:10px;border:1.5px solid #d6d3d1;font-weight:700;font-size:.85rem;cursor:pointer;transition:.2s">
+        🧴 Productos
+      </button>
+    `;
+
+    const secPadre = contS.parentElement;
+    const h3Titulo = secPadre?.querySelector('h3, h4, .shd');
+    if (h3Titulo) h3Titulo.style.display = 'none';
+    if (wrapH) {
+      const h3Prod = wrapH.querySelector('h3, h4, .shd');
+      if (h3Prod) h3Prod.style.display = 'none';
+      wrapH.style.marginTop = '0';
+      wrapH.style.borderTop = 'none';
+      wrapH.style.paddingTop = '0';
+    }
+
+    secPadre.insertBefore(bar, contS);
+
+    contS.style.maxHeight = '320px';
+    contS.style.overflowY = 'auto';
+    contS.style.paddingRight = '4px';
+
+    contH.style.maxHeight = '320px';
+    contH.style.overflowY = 'auto';
+    contH.style.paddingRight = '4px';
+
+    $('tabPubServs').onclick = () => { resPubTabActiva = 'servs'; actualizarTabsCatalogoPublico(); };
+    $('tabPubHers').onclick = () => { resPubTabActiva = 'hers'; actualizarTabsCatalogoPublico(); };
+  }
+
+  if ($('tabPubHers')) {
+    $('tabPubHers').style.display = tieneHers ? 'block' : 'none';
+    if (!tieneHers) resPubTabActiva = 'servs';
+  }
+  actualizarTabsCatalogoPublico();
+}
+
+function actualizarTabsCatalogoPublico() {
+  const contS = $('resPubServs');
+  const wrapH = $('resPubHMapWrap');
+  const bS = $('tabPubServs');
+  const bH = $('tabPubHers');
+  if (!contS || !bS) return;
+
+  const cantS = Object.values(resPubSelServs).reduce((a, b) => a + b, 0);
+  const cantH = Object.values(resPubSelHers).reduce((a, b) => a + b, 0);
+
+  bS.textContent = `💆 Servicios${cantS > 0 ? ' (' + cantS + ')' : ''}`;
+  if (bH) bH.textContent = `🧴 Productos${cantH > 0 ? ' (' + cantH + ')' : ''}`;
+
+  if (resPubTabActiva === 'servs') {
+    contS.style.display = 'flex';
+    contS.style.flexDirection = 'column';
+    contS.style.gap = '8px';
+    if (wrapH) wrapH.style.display = 'none';
+
+    bS.style.background = '#065f46';
+    bS.style.color = '#fff';
+    bS.style.borderColor = '#065f46';
+    if (bH) {
+      bH.style.background = '#fff';
+      bH.style.color = '#44403c';
+      bH.style.borderColor = '#d6d3d1';
+    }
+  } else {
+    contS.style.display = 'none';
+    if (wrapH) {
+      wrapH.style.display = 'block';
+      $('resPubHers').style.display = 'flex';
+      $('resPubHers').style.flexDirection = 'column';
+      $('resPubHers').style.gap = '8px';
+    }
+
+    if (bH) {
+      bH.style.background = '#065f46';
+      bH.style.color = '#fff';
+      bH.style.borderColor = '#065f46';
+    }
+    bS.style.background = '#fff';
+    bS.style.color = '#44403c';
+    bS.style.borderColor = '#d6d3d1';
+  }
+}
 
 
 function renderCatalogoPublico() {
@@ -1921,6 +2022,8 @@ function renderCatalogoPublico() {
     renderCatalogoPublico();
     actualizarResumenPublico();
   });
+  prepararTabsCatalogoPublico();
+
 }
 
 function calcularTotalesPublicos() {
