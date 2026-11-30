@@ -1607,10 +1607,36 @@ function renderComs() {
   $('cCnt').textContent = coms.length; const bx = $('cLst'); bx.innerHTML = '';
   coms.forEach(m => {
     const d = document.createElement('div'); d.className = 'hit';
-    d.innerHTML = `<div class="hhd"><span>${m.cat}</span><span>${gs(m.mon)}</span></div><div>📅 ${m.fec} | Cant: ${m.can} × ${gs(m.pru)}</div><div class="hacts"><button type="button" class="bm bdel" data-dc="${m.id}">Borrar</button></div>`;
+    const tieneMulti = Array.isArray(m.items) && m.items.length > 0;
+    const detHtml = tieneMulti
+      ? `<div style="font-size:.78rem;color:#44403c;background:#f0fdf4;padding:6px 8px;border-radius:6px;margin:4px 0;width:100%">
+           ${m.items.map(it => `<div>• <strong>${it.can}×</strong> ${it.cat} — ${gs(it.pru)} c/u (${gs(it.can * it.pru)})</div>`).join('')}
+         </div>`
+      : `<div>📅 ${m.fec} | Cant: ${m.can} × ${gs(m.pru)}</div>`;
+
+    d.innerHTML = `
+      <div class="hhd"><span>🛒 ${m.cat}</span><span>${gs(m.mon)}</span></div>
+      ${tieneMulti ? `<div style="font-size:.76rem;color:#78716c">📅 ${m.fec} • ${m.items.length} ítem(s)</div>` : ''}
+      ${detHtml}
+      <div class="hacts"><button type="button" class="bm bdel" data-dc="${m.id}">🗑️ Borrar</button></div>`;
     bx.appendChild(d);
   });
-  bx.querySelectorAll('[data-dc]').forEach(b => b.onclick = () => db.collection('users').doc(uid).collection('compras').doc(b.dataset.dc).delete());
+
+  bx.querySelectorAll('[data-dc]').forEach(b => b.onclick = async () => {
+    const compra = coms.find(x => x.id === b.dataset.dc);
+    if (!compra || !confirm(`¿Borrar la compra "${compra.cat}"? Si incluía productos del catálogo, se descontará el stock sumado.`)) return;
+
+    await db.collection('users').doc(uid).collection('compras').doc(b.dataset.dc).delete();
+
+    if (Array.isArray(compra.items) && compra.items.length) {
+      await ajustarStockProductos(
+        compra.items.map(it => ({ nom: it.cat, cant: it.can })),
+        -1
+      );
+    } else if (compra.cat && compra.can) {
+      await ajustarStockProductos([{ nom: compra.cat, cant: compra.can }], -1);
+    }
+  });
 }
 
 function updEst() {
@@ -1719,7 +1745,6 @@ function renderCfgLists() {
   });
   ml.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { cfg.mats.splice(+b.dataset.dm, 1); renderCfgLists(); });
 
-  const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
 
@@ -1872,15 +1897,103 @@ $('bSav').onclick = async () => {
 };
 
 $('comFec').valueAsDate = new Date();
-['comCan', 'comPru'].forEach(id => $(id).oninput = () => $('comTot').textContent = gs((parseFloat($('comCan').value) || 0) * (parseFloat($('comPru').value) || 0)));
-if ($('comCat')) $('comCat').setAttribute('list', 'dlHers');
+
+let comItems = [{ cat: '', can: 1, pru: '' }];
+
+function renderComItems() {
+  const cont = $('comItemsLst');
+  if (!cont) return;
+  cont.innerHTML = '';
+  let totGeneral = 0;
+
+  comItems.forEach((it, i) => {
+    const sub = (parseFloat(it.can) || 0) * (parseFloat(it.pru) || 0);
+    totGeneral += sub;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:1.6fr .55fr .9fr auto;gap:5px;margin-bottom:6px;align-items:center';
+    row.innerHTML = `
+      <input type="text" list="dlHers" value="${(it.cat || '').replace(/"/g, '&quot;')}" placeholder="🔍 Producto o insumo..." data-ci="${i}" data-ck="cat" style="padding:7px;font-size:.82rem;min-width:0">
+      <input type="number" value="${it.can}" placeholder="Cant" min="1" step="any" data-ci="${i}" data-ck="can" style="padding:7px;font-size:.82rem;min-width:0">
+      <input type="number" value="${it.pru}" placeholder="Gs. Unit" min="0" step="any" data-ci="${i}" data-ck="pru" style="padding:7px;font-size:.82rem;min-width:0">
+      ${comItems.length > 1 ? `<button type="button" class="bm bdel" data-delci="${i}" style="padding:6px 8px">✕</button>` : '<span style="width:28px"></span>'}
+    `;
+    cont.appendChild(row);
+  });
+
+  if ($('comTot')) $('comTot').textContent = gs(totGeneral);
+
+  cont.querySelectorAll('[data-ci]').forEach(el => el.oninput = e => {
+    const i = +e.target.dataset.ci, k = e.target.dataset.ck;
+    comItems[i][k] = k === 'cat' ? e.target.value : e.target.value;
+    let tot = 0;
+    comItems.forEach(x => tot += (parseFloat(x.can) || 0) * (parseFloat(x.pru) || 0));
+    if ($('comTot')) $('comTot').textContent = gs(tot);
+  });
+
+  cont.querySelectorAll('[data-delci]').forEach(b => b.onclick = () => {
+    comItems.splice(+b.dataset.delci, 1);
+    renderComItems();
+  });
+}
+
+(function iniciarFormComprasMulti() {
+  const inpCat = $('comCat');
+  if (!inpCat || $('comItemsLst')) return;
+  const filaVieja = inpCat.closest('.row3') || inpCat.parentElement;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div style="display:grid;grid-template-columns:1.6fr .55fr .9fr auto;gap:5px;font-size:.72rem;font-weight:700;color:#065f46;margin-bottom:4px;padding:0 2px">
+      <span>Producto / Concepto</span><span>Cant.</span><span>Costo Unit.</span><span style="width:28px"></span>
+    </div>
+    <div id="comItemsLst"></div>
+    <button type="button" id="bAddLineaCom" class="bm" style="background:#047857;width:100%;padding:7px;font-size:.8rem;margin:4px 0 8px 0">+ Agregar otro ítem a esta compra</button>
+  `;
+  filaVieja.parentElement.insertBefore(wrap, filaVieja);
+  filaVieja.style.display = 'none';
+
+  $('bAddLineaCom').onclick = () => {
+    comItems.push({ cat: '', can: 1, pru: '' });
+    renderComItems();
+  };
+  renderComItems();
+})();
 
 $('bAddCom').onclick = async () => {
-  const cat = $('comCat').value.trim(), can = parseFloat($('comCan').value) || 0, pru = parseFloat($('comPru').value) || 0;
-  if (!cat || can <= 0 || pru <= 0) { alert('Completa concepto, cantidad y precio'); return; }
-  await db.collection('users').doc(uid).collection('compras').add({ ts: Date.now(), fec: $('comFec').value, cat, can, pru, mon: can * pru });
-  await ajustarStockProductos([{ nom: cat, cant: can, pru: pru }], 1);
-  $('comCat').value = ''; $('comCan').value = '1'; $('comPru').value = ''; $('comTot').textContent = 'Gs. 0';
+  const validos = comItems
+    .map(it => ({
+      cat: (it.cat || '').trim(),
+      can: parseFloat(it.can) || 0,
+      pru: parseFloat(it.pru) || 0
+    }))
+    .filter(it => it.cat && it.can > 0 && it.pru > 0);
+
+  if (!validos.length) {
+    alert('Completa al menos un ítem con concepto, cantidad y costo unitario.');
+    return;
+  }
+
+  const monTotal = validos.reduce((s, it) => s + (it.can * it.pru), 0);
+  const resumenTitulo = validos.length === 1
+    ? validos[0].cat
+    : `${validos[0].cat} (+${validos.length - 1} ítem/s más)`;
+
+  await db.collection('users').doc(uid).collection('compras').add({
+    ts: Date.now(),
+    fec: $('comFec').value,
+    cat: resumenTitulo,
+    can: validos.reduce((s, it) => s + it.can, 0),
+    pru: validos.length === 1 ? validos[0].pru : 0,
+    mon: monTotal,
+    items: validos
+  });
+
+  await ajustarStockProductos(
+    validos.map(it => ({ nom: it.cat, cant: it.can, pru: it.pru })),
+    1
+  );
+
+  comItems = [{ cat: '', can: 1, pru: '' }];
+  renderComItems();
 };
 
 $('bAddMat').onclick = () => {
