@@ -1620,8 +1620,10 @@ function renderOrdenes() {
         <div style="padding-left:6px">${detHers}</div>
       </div>
       <div class="hacts" style="margin-top:8px">
-        <button type="button" class="bm" style="background:#065f46" data-verord="${idx}">👁️ Ver Ficha</button>
-        <button type="button" class="bm bwa" data-envord="${origIdx}">💬 Enviar al Equipo por WhatsApp</button>
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
+        ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
       </div>`;
     bx.appendChild(d);
   });
