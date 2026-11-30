@@ -2083,17 +2083,20 @@ async function enviarSolicitudReservaPublica(ownerUid) {
 }
 
 let reservasOwner = [];
+let unsubReservasOwner = null;
 
-async function cargarReservasOwner() {
+function cargarReservasOwner() {
   if (!uid) return;
-  try {
-    const snap = await db.collection('users').doc(uid).collection('reservas').orderBy('creadoEn', 'desc').get();
-    reservasOwner = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => r.estado === 'pendiente').length;
-    renderReservasOwner();
-  } catch (e) {
-    console.error('Error cargando reservas:', e);
-  }
+  if (unsubReservasOwner) unsubReservasOwner();
+  unsubReservasOwner = db.collection('users').doc(uid).collection('reservas')
+    .orderBy('creadoEn', 'desc')
+    .onSnapshot(snap => {
+      reservasOwner = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => r.estado === 'pendiente').length;
+      renderReservasOwner();
+    }, e => {
+      console.error('Error escuchando reservas:', e);
+    });
 }
 
 function renderReservasOwner() {
@@ -2142,10 +2145,10 @@ function renderReservasOwner() {
     const r = reservasOwner[+b.dataset.rescot];
     if (!r) return;
 
-    if ($('cli')) $('cli').value = r.cli || '';
-    if ($('tel')) $('tel').value = r.tel || '';
-    if ($('mue')) $('mue').value = `Reserva Web - ${r.fec} (${r.hora})`;
-    if ($('dir')) $('dir').value = `${r.fec} ${r.hora} - ${r.dir || r.mod}`;
+    if ($('cNom')) $('cNom').value = r.cli || '';
+    if ($('cTel')) $('cTel').value = r.tel || '';
+    if ($('cMue')) $('cMue').value = `Reserva Web - ${r.fec} (${r.hora})`;
+    if ($('cDir')) $('cDir').value = `${r.fec} ${r.hora} - ${r.dir || r.mod}`;
     if ($('fle')) $('fle').value = r.viat || 0;
 
     mods = [{
@@ -2170,15 +2173,15 @@ function renderReservasOwner() {
     renderMods();
     renderHers();
     calc();
+    bloquearCotizador(false);
 
     if (r.estado === 'pendiente' && r.id) {
       await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({ estado: 'convertida' }).catch(() => {});
-      cargarReservasOwner();
     }
 
-    document.querySelectorAll('#vApp > div[id^="sec"]').forEach(s => s.classList.add('hd'));
+    ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes'].forEach(s => $(s)?.classList.add('hd'));
     $('secCot')?.classList.remove('hd');
-    if ($('secCot')) $('secCot').classList.add('cot-grid-pc');
+    if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -2196,7 +2199,6 @@ function renderReservasOwner() {
     const r = reservasOwner[+b.dataset.resdel];
     if (!r || !confirm(`¿Eliminar la solicitud de ${r.cli}?`)) return;
     await db.collection('users').doc(uid).collection('reservas').doc(r.id).delete();
-    cargarReservasOwner();
   });
 }
 
