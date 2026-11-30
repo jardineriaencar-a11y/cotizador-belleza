@@ -1186,6 +1186,102 @@ function renderHers() {
   c.querySelectorAll('[data-delh]').forEach(b => b.onclick = () => { hers.splice(+b.dataset.delh, 1); renderHers(); calc(); });
 }
 
+(function activarAutocompletadoEstetico() {
+  if ($('customAutoDrop')) return;
+
+  const drop = document.createElement('div');
+  drop.id = 'customAutoDrop';
+  drop.style.cssText = 'position:fixed;z-index:9999;background:#fff;border:1.5px solid #10b981;border-radius:12px;box-shadow:0 12px 28px rgba(6,95,70,.16);max-height:240px;overflow-y:auto;display:none;padding:4px';
+  document.body.appendChild(drop);
+
+  let inputActivo = null;
+
+  const cerrarDrop = () => {
+    drop.style.display = 'none';
+    inputActivo = null;
+  };
+
+  const abrirDropPara = (inp) => {
+    const tipoList = inp.dataset.customList;
+    if (!tipoList) return;
+    inputActivo = inp;
+
+    const q = (inp.value || '').trim().toLowerCase();
+    const items = tipoList === 'mats'
+      ? (cfg.mats || []).filter(m => !q || (m.nom || '').toLowerCase().includes(q))
+      : (cfg.hers || []).filter(h => !q || (h.nom || '').toLowerCase().includes(q));
+
+    if (!items.length) {
+      cerrarDrop();
+      return;
+    }
+
+    drop.innerHTML = items.map((it, idx) => {
+      if (tipoList === 'mats') {
+        return `<div data-pickidx="${idx}" style="padding:8px 10px;border-radius:8px;cursor:pointer;border-bottom:1px solid #f5f5f4;transition:.15s">
+          <div style="font-size:.84rem;font-weight:700;color:#1c1917">${it.nom}</div>
+          <div style="font-size:.74rem;color:#047857;font-weight:600">⏱️ ${it.anc || 60} min • ${gs(it.pre || 0)}/sesión</div>
+        </div>`;
+      } else {
+        const st = parseFloat(it.stock) || 0;
+        const stColor = st <= 2 ? '#dc2626' : '#047857';
+        return `<div data-pickidx="${idx}" style="padding:8px 10px;border-radius:8px;cursor:pointer;border-bottom:1px solid #f5f5f4;transition:.15s">
+          <div style="font-size:.84rem;font-weight:700;color:#1c1917">${it.nom}</div>
+          <div style="font-size:.74rem;color:#57534e;display:flex;justify-content:space-between">
+            <span style="color:#065f46;font-weight:600">${gs(it.pre || 0)}</span>
+            <span style="color:${stColor};font-weight:600">Stock: ${st}</span>
+          </div>
+        </div>`;
+      }
+    }).join('');
+
+    const rect = inp.getBoundingClientRect();
+    drop.style.left = rect.left + 'px';
+    drop.style.top = (rect.bottom + 4) + 'px';
+    drop.style.width = Math.max(rect.width, 250) + 'px';
+    drop.style.display = 'block';
+
+    drop.querySelectorAll('[data-pickidx]').forEach(row => {
+      row.onmouseenter = () => row.style.background = '#ecfdf5';
+      row.onmouseleave = () => row.style.background = '#fff';
+      row.onmousedown = e => {
+        e.preventDefault();
+        const elegido = items[+row.dataset.pickidx];
+        if (elegido && inputActivo) {
+          inputActivo.value = elegido.nom;
+          inputActivo.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        cerrarDrop();
+      };
+    });
+  };
+
+  // Convertir los inputs que usaban datalist nativo al nuevo selector estético
+  const migrarInputs = () => {
+    document.querySelectorAll('input[list="dlMats"], input[list="dlHers"]').forEach(inp => {
+      const l = inp.getAttribute('list');
+      inp.dataset.customList = l === 'dlMats' ? 'mats' : 'hers';
+      inp.removeAttribute('list');
+      inp.setAttribute('autocomplete', 'off');
+    });
+  };
+
+  migrarInputs();
+  new MutationObserver(migrarInputs).observe(document.body, { childList: true, subtree: true });
+
+  document.addEventListener('focusin', e => {
+    if (e.target && e.target.dataset && e.target.dataset.customList) abrirDropPara(e.target);
+  });
+  document.addEventListener('input', e => {
+    if (e.target && e.target.dataset && e.target.dataset.customList) abrirDropPara(e.target);
+  });
+  document.addEventListener('click', e => {
+    if (inputActivo && e.target !== inputActivo && !drop.contains(e.target)) cerrarDrop();
+  });
+  window.addEventListener('scroll', cerrarDrop, true);
+})();
+
+
 function calcularResumenServicios(listaPzas) {
   let costoServ = 0, minTot = 0, sesTot = 0;
   (listaPzas || []).forEach(p => {
