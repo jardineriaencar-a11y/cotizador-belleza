@@ -1573,6 +1573,70 @@ function updEst() {
   $('erNet').textContent = gs(ing - gas);
 }
 
+let catTabActiva = 'servs';
+
+function prepararTabsCatalogoAdmin() {
+  const sec = $('secCat');
+  const ml = $('cfgMatLst');
+  const hl = $('cfgHerLst');
+  if (!sec || !ml || !hl) return;
+
+  const bloqueServs = ml.closest('.card') || ml.parentElement;
+  const bloqueProds = hl.closest('.card') || hl.parentElement;
+
+  if (!$('catTabsBar') && bloqueServs && bloqueProds && bloqueServs !== bloqueProds) {
+    const bar = document.createElement('div');
+    bar.id = 'catTabsBar';
+    bar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px';
+    bar.innerHTML = `
+      <button type="button" id="tabCatServs" style="padding:10px;border-radius:10px;border:1.5px solid #065f46;font-weight:700;font-size:.86rem;cursor:pointer;transition:.2s">
+        💆 Servicios (${cfg.mats.length})
+      </button>
+      <button type="button" id="tabCatProds" style="padding:10px;border-radius:10px;border:1.5px solid #d6d3d1;font-weight:700;font-size:.86rem;cursor:pointer;transition:.2s">
+        🧴 Productos (${cfg.hers.length})
+      </button>
+    `;
+
+    bloqueServs.parentElement.insertBefore(bar, bloqueServs);
+
+    ml.style.maxHeight = '340px';
+    ml.style.overflowY = 'auto';
+    ml.style.paddingRight = '4px';
+
+    hl.style.maxHeight = '340px';
+    hl.style.overflowY = 'auto';
+    hl.style.paddingRight = '4px';
+
+    $('tabCatServs').onclick = () => { catTabActiva = 'servs'; actualizarTabsCatalogoAdmin(bloqueServs, bloqueProds); };
+    $('tabCatProds').onclick = () => { catTabActiva = 'prods'; actualizarTabsCatalogoAdmin(bloqueServs, bloqueProds); };
+  }
+
+  if (bloqueServs && bloqueProds) {
+    actualizarTabsCatalogoAdmin(bloqueServs, bloqueProds);
+  }
+}
+
+function actualizarTabsCatalogoAdmin(bloqueServs, bloqueProds) {
+  const bS = $('tabCatServs');
+  const bP = $('tabCatProds');
+  if (!bS || !bP) return;
+
+  bS.textContent = `💆 Servicios (${cfg.mats.length})`;
+  bP.textContent = `🧴 Productos (${cfg.hers.length})`;
+
+  if (catTabActiva === 'servs') {
+    bloqueServs.style.display = 'block';
+    bloqueProds.style.display = 'none';
+    bS.style.background = '#065f46'; bS.style.color = '#fff'; bS.style.borderColor = '#065f46';
+    bP.style.background = '#fff'; bP.style.color = '#44403c'; bP.style.borderColor = '#d6d3d1';
+  } else {
+    bloqueServs.style.display = 'none';
+    bloqueProds.style.display = 'block';
+    bP.style.background = '#065f46'; bP.style.color = '#fff'; bP.style.borderColor = '#065f46';
+    bS.style.background = '#fff'; bS.style.color = '#44403c'; bS.style.borderColor = '#d6d3d1';
+  }
+}
+
 
 function renderCfgLists() {
   const fMat = ($('busqMat')?.value || '').trim().toLowerCase();
@@ -1612,6 +1676,7 @@ function renderCfgLists() {
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
+  prepararTabsCatalogoAdmin();
 }
 
 
