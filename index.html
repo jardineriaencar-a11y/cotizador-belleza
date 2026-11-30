@@ -2148,6 +2148,7 @@ function renderReservasOwner() {
         ${detHers}
         ${r.dir && r.mod === 'A domicilio' ? `<div style="margin-top:3px">🏠 <strong>Dir:</strong> ${r.dir}</div>` : ''}
         ${r.nota ? `<div style="margin-top:3px;color:#78716c">📝 <em>${r.nota}</em></div>` : ''}
+        ${est === 'cancelada' && r.motivoCancelacion ? `<div style="margin-top:3px;color:#991b1b">🚫 <strong>Motivo:</strong> ${r.motivoCancelacion}</div>` : ''}
         <div style="margin-top:4px;font-weight:700;color:#065f46">⏱️ ${fmtDuracion(r.durTot || 0)} • Total estimado: ${gs(r.total || 0)}</div>
       </div>
       <div class="hacts" style="margin-top:8px">
@@ -2217,8 +2218,22 @@ function renderReservasOwner() {
 
   bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = async () => {
     const r = reservasOwner[+b.dataset.rescan];
-    if (!r || !confirm(`¿Cancelar la solicitud de turno de ${r.cli}?`)) return;
-    await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({ estado: 'cancelada' }).catch(() => {});
+    if (!r) return;
+    const motivo = prompt(`Escribe el motivo de cancelación para ${r.cli} (ej: Horario no disponible):`);
+    if (motivo === null) return;
+
+    const motivoLimpio = motivo.trim() || 'Por motivos de agenda';
+    await db.collection('users').doc(uid).collection('reservas').doc(r.id).update({
+      estado: 'cancelada',
+      motivoCancelacion: motivoLimpio
+    }).catch(() => {});
+
+    let tel = (r.tel || '').replace(/\D/g, '');
+    if (tel.startsWith('0')) tel = '595' + tel.slice(1);
+    else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
+
+    const msg = `Hola *${r.cli}*, te saludamos de *${cfg.tallNom || 'nuestro centro'}*. 🌿\n\nTe avisamos que tu solicitud de turno para el *${r.fec}* a las *${r.hora}* fue cancelada.\n📌 *Motivo:* ${motivoLimpio}\n\nSi deseas reagendar para otro horario, escribinos por aquí. ¡Disculpa las molestias!`;
+    window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
   });
 }
 
