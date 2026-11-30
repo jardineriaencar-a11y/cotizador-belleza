@@ -1724,6 +1724,7 @@ function renderCfgLists() {
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
+  prepararTabsCatalogoAdmin();
 }
 
 
