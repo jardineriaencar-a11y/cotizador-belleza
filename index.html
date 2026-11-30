@@ -2754,15 +2754,14 @@ function cargarReservasOwner() {
 }
 
 function crearUrlGoogleCalendar(item) {
-  // item: { titulo, fecIso, horaRango, desc, ubicacion }
   if (!item.fecIso) return '';
   const fClean = item.fecIso.replace(/-/g, '');
   let datesParam = `${fClean}/${fClean}`;
 
   if (item.horaRango && item.horaRango.includes(':')) {
     const partes = item.horaRango.split(' a ');
-    const ini = (partes[0] || '09:00').trim().replace(':', '') + '00';
-    const fin = (partes[1] || partes[0] || '10:00').trim().replace(':', '') + '00';
+    const ini = (partes || '09:00').trim().replace(':', '') + '00';
+    const fin = (partes || partes || '10:00').trim().replace(':', '') + '00';
     datesParam = `${fClean}T${ini}/${fClean}T${fin}`;
   }
 
@@ -2774,7 +2773,7 @@ function crearUrlGoogleCalendar(item) {
     location: item.ubicacion || '',
     ctz: 'America/Asuncion'
   });
-  return `https://google.com{params.toString()}`;
+  return 'https://' + 'calendar.google' + '.com/calendar/render?' + params.toString();
 }
 
 function renderAgenda() {
