@@ -1426,12 +1426,26 @@ async function ajustarStockProductos(listaItems, factor) {
   listaItems.forEach(item => {
     const nomItem = (item.nom || item.cat || '').trim().toLowerCase();
     const cant = parseFloat(item.cant || item.can) || 0;
+    const precioCompraUnit = parseFloat(item.pru) || 0;
     if (!nomItem || cant <= 0) return;
 
     const prod = (cfg.hers || []).find(h => (h.nom || '').trim().toLowerCase() === nomItem);
     if (prod) {
-      const actual = parseFloat(prod.stock) || 0;
-      prod.stock = Math.max(0, actual + (cant * factor));
+      const stockAnt = parseFloat(prod.stock) || 0;
+
+      // Si es ingreso por compra (factor === 1) y trae precio unitario, recalculamos costos
+      if (factor === 1 && precioCompraUnit > 0) {
+        const promAnt = parseFloat(prod.costoProm) || parseFloat(prod.costoUlt) || 0;
+        const nuevoStock = stockAnt + cant;
+        const nuevoProm = nuevoStock > 0
+          ? Math.round(((stockAnt * promAnt) + (cant * precioCompraUnit)) / nuevoStock)
+          : Math.round(precioCompraUnit);
+
+        prod.costoUlt = Math.round(precioCompraUnit);
+        prod.costoProm = nuevoProm;
+      }
+
+      prod.stock = Math.max(0, stockAnt + (cant * factor));
       huboCambio = true;
     }
   });
@@ -1706,19 +1720,38 @@ function renderCfgLists() {
   ml.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { cfg.mats.splice(+b.dataset.dm, 1); renderCfgLists(); });
 
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
+  const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
+
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
+  hdr.innerHTML = `<span>Producto</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
+  hl.appendChild(hdr);
+
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
     const stockActual = parseFloat(h.stock) || 0;
+    const costoUlt = Math.round(parseFloat(h.costoUlt) || 0);
+    const costoProm = Math.round(parseFloat(h.costoProm) || 0);
     const colorStock = stockActual <= 2 ? '#dc2626' : '#065f46';
-    const r = document.createElement('div'); r.className = 'lrow'; r.style.marginBottom = '5px'; r.style.gap = '5px';
+
+    const r = document.createElement('div');
+    r.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;margin-bottom:5px;align-items:center';
     r.innerHTML = `
-      <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.8rem;flex:1">
-      <input type="number" value="${h.pre}" placeholder="Gs." title="Precio de venta" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.8rem;max-width:95px">
-      <input type="number" value="${stockActual}" placeholder="Stock" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.8rem;max-width:68px;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}">
-      <button type="button" class="bm bdel" data-dh="${i}">✕</button>`;
+      <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.79rem;min-width:0">
+      <input type="number" value="${costoUlt}" title="Último precio de compra" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
+      <input type="number" value="${costoProm}" title="Costo promedio ponderado" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
+      <input type="number" value="${h.pre || 0}" title="Precio de venta al público" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
+      <input type="number" value="${stockActual}" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
+      <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 8px">✕</button>`;
     hl.appendChild(r);
   });
+  hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
+    const i = +e.target.dataset.hi, k = e.target.dataset.hk;
+    cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
+  });
+  hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
+  prepararTabsCatalogoAdmin();
   hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
     const i = +e.target.dataset.hi, k = e.target.dataset.hk;
     cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
@@ -1846,7 +1879,7 @@ $('bAddCom').onclick = async () => {
   const cat = $('comCat').value.trim(), can = parseFloat($('comCan').value) || 0, pru = parseFloat($('comPru').value) || 0;
   if (!cat || can <= 0 || pru <= 0) { alert('Completa concepto, cantidad y precio'); return; }
   await db.collection('users').doc(uid).collection('compras').add({ ts: Date.now(), fec: $('comFec').value, cat, can, pru, mon: can * pru });
-  await ajustarStockProductos([{ nom: cat, cant: can }], 1);
+  await ajustarStockProductos([{ nom: cat, cant: can, pru: pru }], 1);
   $('comCat').value = ''; $('comCan').value = '1'; $('comPru').value = ''; $('comTot').textContent = 'Gs. 0';
 };
 
@@ -1859,7 +1892,7 @@ $('bAddMat').onclick = () => {
   renderCfgLists();
 };
 
-$('bAddHerCfg').onclick = () => { const nom = $('newHerNom').value.trim(), pre = parseFloat($('newHerPre').value) || 0; if (!nom) return; cfg.hers.push({ nom, pre, stock: 0 }); $('newHerNom').value = ''; $('newHerPre').value = ''; renderCfgLists(); };
+$('bAddHerCfg').onclick = () => { const nom = $('newHerNom').value.trim(), pre = parseFloat($('newHerPre').value) || 0; if (!nom) return; cfg.hers.push({ nom, pre, costoUlt: 0, costoProm: 0, stock: 0 }); $('newHerNom').value = ''; $('newHerPre').value = ''; renderCfgLists(); };
 if ($('busqMat')) $('busqMat').oninput = renderCfgLists;
 if ($('busqHer')) $('busqHer').oninput = renderCfgLists;
 
