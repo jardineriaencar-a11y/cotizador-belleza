@@ -1569,6 +1569,7 @@ function renderHist() {
       await ajustarStockProductos(cotAfectada.hers, 1);
     }
   });
+  if (typeof renderReservasOwner === 'function') renderReservasOwner();
   actualizarBadgeCorrelativo();
 }
 
@@ -2592,16 +2593,8 @@ function renderReservasOwner() {
 
   reservasOwner.forEach((r, idx) => {
     const est = r.estado || 'pendiente';
-    let badge = '<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">⏳ PENDIENTE</span>';
-    if (est === 'confirmada') {
-      badge = '<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">📲 CONFIRMADA</span>';
-    } else if (sigueConvertida) {
-      badge = '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">✅ CONVERTIDA</span>';
-    } else if (est === 'cancelada') {
-      badge = '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">🚫 CANCELADA</span>';
-    }
+    let numCotVigente = null;
 
-        let numCotVigente = null;
     if (est === 'convertida') {
       const cotDirecta = r.presupuestoNum ? cots.find(c => Number(c.num) === Number(r.presupuestoNum) && !c.anulado) : null;
       if (cotDirecta) {
@@ -2611,8 +2604,17 @@ function renderReservasOwner() {
         if (cotAlterna) numCotVigente = cotAlterna.num;
       }
     }
+
     const sigueConvertida = est === 'convertida' && numCotVigente !== null;
 
+    let badge = '<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">⏳ PENDIENTE</span>';
+    if (est === 'confirmada') {
+      badge = '<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">📲 CONFIRMADA</span>';
+    } else if (sigueConvertida) {
+      badge = '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">✅ CONVERTIDA</span>';
+    } else if (est === 'cancelada') {
+      badge = '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">🚫 CANCELADA</span>';
+    }
 
     const detServs = (r.servs || []).map(s => `<div>• <strong>${s.cant}×</strong> ${s.nom} <span style="color:#78716c">(${s.ancho} min)</span></div>`).join('');
     const detHers = (r.hers || []).map(h => `<div>• <strong>${h.cant}×</strong> ${h.nom}</div>`).join('');
@@ -2636,10 +2638,10 @@ function renderReservasOwner() {
         <div style="margin-top:4px;font-weight:700;color:#065f46">⏱️ ${fmtDuracion(r.durTot || 0)} • Total estimado: ${gs(r.total || 0)}</div>
       </div>
       <div class="hacts" style="margin-top:8px">
-        ${est !== 'cancelada' && est !== 'convertida' ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
         ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
-        ${est !== 'cancelada' ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
-        ${est !== 'cancelada' && est !== 'convertida' ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
       </div>`;
     bx.appendChild(d);
   });
