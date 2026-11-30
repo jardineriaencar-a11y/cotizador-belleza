@@ -2593,11 +2593,24 @@ function renderReservasOwner() {
     let badge = '<span style="background:#fef3c7;color:#92400e;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">⏳ PENDIENTE</span>';
     if (est === 'confirmada') {
       badge = '<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">📲 CONFIRMADA</span>';
-    } else if (est === 'convertida') {
+    } else if (sigueConvertida) {
       badge = '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">✅ CONVERTIDA</span>';
     } else if (est === 'cancelada') {
       badge = '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">🚫 CANCELADA</span>';
     }
+
+        let numCotVigente = null;
+    if (est === 'convertida') {
+      const cotDirecta = r.presupuestoNum ? cots.find(c => Number(c.num) === Number(r.presupuestoNum) && !c.anulado) : null;
+      if (cotDirecta) {
+        numCotVigente = cotDirecta.num;
+      } else {
+        const cotAlterna = cots.find(c => !c.anulado && (c.mue || '').includes(`${r.fec} (${r.hora})`));
+        if (cotAlterna) numCotVigente = cotAlterna.num;
+      }
+    }
+    const sigueConvertida = est === 'convertida' && numCotVigente !== null;
+
 
     const detServs = (r.servs || []).map(s => `<div>• <strong>${s.cant}×</strong> ${s.nom} <span style="color:#78716c">(${s.ancho} min)</span></div>`).join('');
     const detHers = (r.hers || []).map(h => `<div>• <strong>${h.cant}×</strong> ${h.nom}</div>`).join('');
@@ -2622,7 +2635,7 @@ function renderReservasOwner() {
       </div>
       <div class="hacts" style="margin-top:8px">
         ${est !== 'cancelada' && est !== 'convertida' ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
-        ${est === 'convertida' && r.presupuestoNum ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(r.presupuestoNum)}</span>` : ''}
+        ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
         ${est !== 'cancelada' ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
         ${est !== 'cancelada' && est !== 'convertida' ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
       </div>`;
