@@ -2816,13 +2816,12 @@ async function agendarEventoGoogleCalendarAuto(item, permitirPopupSiVencio = tru
   let endObj = { date: item.fecIso };
 
   if (item.horaRango && item.horaRango.includes(':')) {
-    const partes = item.horaRango.split(' a ');
-    const hIni = String(partes || '09:00').trim();
-    const hFin = String(partes || partes || '10:00').trim();
+    const horas = item.horaRango.match(/\d{2}:\d{2}/g) || [];
+    const hIni = horas.at(0) || '09:00';
+    const hFin = horas.at(1) || hIni;
     startObj = { dateTime: `${item.fecIso}T${hIni}:00-03:00`, timeZone: 'America/Asuncion' };
     endObj = { dateTime: `${item.fecIso}T${hFin}:00-03:00`, timeZone: 'America/Asuncion' };
   }
-
   const eventoBody = {
     summary: item.titulo || `🌿 ${item.cli || 'Cliente'} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
     location: item.ubicacion || 'En el local',
