@@ -878,6 +878,7 @@ function iniciarDatos() {
     cots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     cots.sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0) || (b.ts || 0) - (a.ts || 0));
     renderHist(); renderOrdenes(); renderAgenda(); updEst(); cargarContadores();
+    if (typeof sincronizarBloquesPublicos === 'function') sincronizarBloquesPublicos();
   });
   db.collection('users').doc(uid).collection('compras').orderBy('ts', 'desc').onSnapshot(snap => {
     coms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2645,6 +2646,95 @@ function actualizarResumenPublico() {
   actualizarHorariosPublicos();
 }
 
+function extraerRangoMinutos(horaRango) {
+  if (!horaRango || !horaRango.includes(':')) return null;
+  const horas = horaRango.match(/\d{2}:\d{2}/g) || [];
+  if (!horas.length) return null;
+  const ini = horaAMin(horas.at(0));
+  const fin = horas.at(1) ? horaAMin(horas.at(1)) : (ini + 60);
+  return { ini, fin: Math.max(fin, ini + 15) };
+}
+
+function obtenerBloquesOcupadosFecha(fecIso, listaExterna = null) {
+  if (!fecIso) return [];
+  // Si estamos en vista pública, leemos listaExterna (cfg.bloquesOcupados)
+  if (Array.isArray(listaExterna)) {
+    return listaExterna.filter(b => b && b.fecIso === fecIso);
+  }
+
+  // En el panel del dueño calculamos en vivo desde cots y reservasOwner vigentes
+  const ocupados = [];
+  (cots || []).filter(c => !c.anulado).forEach(c => {
+    let f = c.fecTurnoIso || '';
+    let h = c.horaTurno || '';
+    if (!f) {
+      const mF = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mF) f = `${mF.at(3)}-${mF.at(2)}-${mF.at(1)}`;
+    }
+    if (!h) {
+      const mH = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2}:\d{2}\s*a\s*\d{2}:\d{2})/);
+      if (mH) h = mH.at(0);
+    }
+    if (f === fecIso) {
+      const r = extraerRangoMinutos(h);
+      if (r) ocupados.push({ fecIso: f, ini: r.ini, fin: r.fin });
+    }
+  });
+
+  (reservasOwner || []).forEach(r => {
+    const est = r.estado || 'pendiente';
+    if (est === 'cancelada' || est === 'convertida') return;
+    if (r.fecIso === fecIso) {
+      const rng = extraerRangoMinutos(r.hora);
+      if (rng) ocupados.push({ fecIso: r.fecIso, ini: rng.ini, fin: rng.fin });
+    }
+  });
+
+  return ocupados;
+}
+
+function haySuperposicionHorario(iniMin, finMin, bloquesDia) {
+  return (bloquesDia || []).some(b => iniMin < b.fin && finMin > b.ini);
+}
+
+async function sincronizarBloquesPublicos() {
+  if (!uid) return;
+  const hoyIso = aIsoLocal(new Date());
+  const todos = [];
+
+  (cots || []).filter(c => !c.anulado).forEach(c => {
+    let f = c.fecTurnoIso || '';
+    let h = c.horaTurno || '';
+    if (!f) {
+      const mF = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (mF) f = `${mF.at(3)}-${mF.at(2)}-${mF.at(1)}`;
+    }
+    if (!h) {
+      const mH = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2}:\d{2}\s*a\s*\d{2}:\d{2})/);
+      if (mH) h = mH.at(0);
+    }
+    if (f && f >= hoyIso) {
+      const r = extraerRangoMinutos(h);
+      if (r) todos.push({ fecIso: f, ini: r.ini, fin: r.fin });
+    }
+  });
+
+  (reservasOwner || []).forEach(r => {
+    const est = r.estado || 'pendiente';
+    if (est === 'cancelada' || est === 'convertida') return;
+    if (r.fecIso && r.fecIso >= hoyIso) {
+      const rng = extraerRangoMinutos(r.hora);
+      if (rng) todos.push({ fecIso: r.fecIso, ini: rng.ini, fin: rng.fin });
+    }
+  });
+
+  if (JSON.stringify(cfg.bloquesOcupados || []) === JSON.stringify(todos)) return;
+
+  cfg.bloquesOcupados = todos;
+  await db.collection('users').doc(uid).collection('settings').doc('general').set({ bloquesOcupados: todos }, { merge: true }).catch(() => {});
+}
+
+
 function actualizarHorariosCotizador() {
   const sel = $('cHoraTurno');
   const info = $('cHoraInfo');
@@ -2662,7 +2752,7 @@ function actualizarHorariosCotizador() {
   const [y, m, d] = fecStr.split('-').map(Number);
   const fechaObj = new Date(y, m - 1, d);
   const diaSem = fechaObj.getDay();
-  const diasHab = Array.isArray(cfg.resDiasSem) ? cfg.resDiasSem.map(Number) : [];
+  const diasHab = Array.isArray(cfg.resDiasSem) ? cfg.resDiasSem.map(Number) :;
 
   if (!diasHab.includes(diaSem)) {
     sel.innerHTML = '<option value="">Día no laborable</option>';
@@ -2670,20 +2760,24 @@ function actualizarHorariosCotizador() {
     return;
   }
 
+  const bloquesDia = obtenerBloquesOcupadosFecha(fecStr, null);
   const minIni = horaAMin(cfg.resHoraIni || '08:00');
   const minFin = horaAMin(cfg.resHoraFin || '19:00');
   let opts = '<option value="">-- Elige horario --</option>';
   let count = 0;
 
   for (let h = minIni; h + durNecesaria <= minFin; h += 30) {
+    if (haySuperposicionHorario(h, h + durNecesaria, bloquesDia)) continue;
     const rango = `${minAHora(h)} a ${minAHora(h + durNecesaria)}`;
     opts += `<option value="${rango}">${rango} (${durNecesaria} min)</option>`;
     count++;
   }
 
-  sel.innerHTML = count > 0 ? opts : '<option value="">Sin bloques para esta duración</option>';
+  sel.innerHTML = count > 0 ? opts : '<option value="">Sin bloques libres para esta duración</option>';
   if (horaPrevia && Array.from(sel.options).some(o => o.value === horaPrevia)) sel.value = horaPrevia;
-  if (info) info.textContent = count > 0 ? `⏱️ Bloques calculados para ${fmtDuracion(durNecesaria)}` : '';
+  if (info) info.textContent = count > 0
+    ? `✅ ${count} bloque(s) libre(s) para ${fmtDuracion(durNecesaria)}`
+    : `⚠️ No quedan horarios libres de ${fmtDuracion(durNecesaria)} en esta fecha.`;
 }
 
 if ($('cFecTurno')) $('cFecTurno').onchange = actualizarHorariosCotizador;
@@ -2705,7 +2799,7 @@ function actualizarHorariosPublicos() {
   const [y, m, d] = fecStr.split('-').map(Number);
   const fechaObj = new Date(y, m - 1, d);
   const diaSem = fechaObj.getDay();
-  const diasHab = Array.isArray(resPubCfg.resDiasSem) ? resPubCfg.resDiasSem.map(Number) : [];
+  const diasHab = Array.isArray(resPubCfg.resDiasSem) ? resPubCfg.resDiasSem.map(Number) :;
 
   if (!diasHab.includes(diaSem)) {
     sel.innerHTML = '<option value="">Cerrado este día</option>';
@@ -2713,6 +2807,7 @@ function actualizarHorariosPublicos() {
     return;
   }
 
+  const bloquesDia = obtenerBloquesOcupadosFecha(fecStr, resPubCfg.bloquesOcupados || []);
   const durNecesaria = t.durTot > 0 ? t.durTot : 60;
   const minIni = horaAMin(resPubCfg.resHoraIni || '08:00');
   const minFin = horaAMin(resPubCfg.resHoraFin || '19:00');
@@ -2727,6 +2822,7 @@ function actualizarHorariosPublicos() {
 
   for (let h = minIni; h + durNecesaria <= minFin; h += paso) {
     if (esHoy && h < minAhora) continue;
+    if (haySuperposicionHorario(h, h + durNecesaria, bloquesDia)) continue;
     const hIniTxt = minAHora(h);
     const hFinTxt = minAHora(h + durNecesaria);
     opts += `<option value="${hIniTxt} a ${hFinTxt}">${hIniTxt} a ${hFinTxt} (${durNecesaria} min)</option>`;
@@ -2735,13 +2831,13 @@ function actualizarHorariosPublicos() {
 
   if (count === 0) {
     sel.innerHTML = '<option value="">Sin bloques disponibles para esta duración</option>';
-    info.textContent = `⚠️ Para ${durNecesaria} min no quedan bloques dentro del horario (${resPubCfg.resHoraIni || '08:00'} a ${resPubCfg.resHoraFin || '19:00'}).`;
+    info.textContent = `⚠️ No quedan horarios libres de ${durNecesaria} min para este día.`;
   } else {
     sel.innerHTML = opts;
     if (horaPrevia && Array.from(sel.options).some(o => o.value === horaPrevia)) {
       sel.value = horaPrevia;
     }
-    info.textContent = `✅ ${count} horario(s) disponible(s) calculados para una duración de ${fmtDuracion(durNecesaria)}.`;
+    info.textContent = `✅ ${count} horario(s) libre(s) calculados para una duración de ${fmtDuracion(durNecesaria)}.`;
   }
 }
 
@@ -2795,6 +2891,17 @@ async function enviarSolicitudReservaPublica(ownerUid) {
     };
 
     await db.collection('users').doc(ownerUid).collection('reservas').add(reservaDoc);
+
+            const rngNuevo = extraerRangoMinutos(horaSel);
+        if (rngNuevo && fecIso) {
+          const prevBloques = Array.isArray(resPubCfg.bloquesOcupados) ? resPubCfg.bloquesOcupados : [];
+          const nuevosBloques = [...prevBloques, { fecIso, ini: rngNuevo.ini, fin: rngNuevo.fin }];
+          resPubCfg.bloquesOcupados = nuevosBloques;
+          await db.collection('users').doc(ownerUid).collection('settings').doc('general').set({ bloquesOcupados: nuevosBloques }, { merge: true }).catch(() => {});
+          actualizarHorariosPublicos();
+        }
+
+
 
     let msg = `🌿 *SOLICITUD DE RESERVA — ${(resPubCfg.tallNom || 'CENTRO DE BIENESTAR').toUpperCase()}*\n`;
     msg += `👤 *Cliente:* ${cli}\n📞 *Tel:* ${tel}\n📅 *Fecha:* ${fecFmt}\n⏰ *Horario:* ${hora}\n📍 *Modalidad:* ${reservaDoc.mod}\n`;
