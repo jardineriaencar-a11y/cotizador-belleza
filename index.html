@@ -3263,19 +3263,24 @@ function renderReservasOwner() {
     if ($('cDir')) $('cDir').value = r.dir || r.mod || '';
     if ($('cMue')) $('cMue').value = `Turno ${r.fec} (${r.hora})`;
     if ($('fle')) $('fle').value = r.viat || 0;
-    if ($('cFecTurno') && r.fecIso) {
-      $('cFecTurno').value = r.fecIso;
-      actualizarHorariosCotizador();
-      if ($('cHoraTurno') && r.hora) {
-        if (!Array.from($('cHoraTurno').options).some(o => o.value === r.hora)) {
-          $('cHoraTurno').insertAdjacentHTML('beforeend', `<option value="${r.hora}">${r.hora}</option>`);
-        }
-        $('cHoraTurno').value = r.hora;
-      }
-    }
 
+    // Cargar servicios dentro de mods[0].pzas (estructura plana actual)
+    mods = [{
+      nom: `Turno ${r.fec} (${r.hora})`,
+      abierto: true,
+      pzas: (r.servs || []).map(s => ({
+        nom: s.nom || '',
+        matNom: s.nom || '',
+        matIdx: '',
+        cant: s.cant || 1,
+        ancho: s.ancho || 60,
+        alto: s.alto || 0
+      }))
+    }];
+
+    // Cargar productos
     hers = (r.hers || []).map(h => ({
-      nom: h.nom,
+      nom: h.nom || '',
       cant: h.cant || 1,
       pre: h.pre || 0
     }));
@@ -3285,12 +3290,22 @@ function renderReservasOwner() {
     calc();
     bloquearCotizador(false);
 
+    // Cargar fecha y horario después de calcular la duración total de los servicios
+    if ($('cFecTurno') && r.fecIso) {
+      $('cFecTurno').value = r.fecIso;
+      if (typeof actualizarHorariosCotizador === 'function') actualizarHorariosCotizador();
+      if ($('cHoraTurno') && r.hora) {
+        if (!Array.from($('cHoraTurno').options).some(o => o.value === r.hora)) {
+          $('cHoraTurno').insertAdjacentHTML('beforeend', `<option value="${r.hora}">${r.hora}</option>`);
+        }
+        $('cHoraTurno').value = r.hora;
+      }
+    }
+
     ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
     $('secCot')?.classList.remove('hd');
     if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
     window.scrollTo({ top: 0, behavior: 'smooth' });
-
-
   });
 
   bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = async () => {
