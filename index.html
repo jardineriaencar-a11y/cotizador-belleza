@@ -555,6 +555,8 @@
         <div class="lrow" style="margin-bottom:10px">
           <input type="text" id="cfgUrlReserva" readonly style="font-size:.78rem;background:#fff;color:#065f46;font-weight:600">
           <button type="button" class="bm" style="background:#065f46;white-space:nowrap;padding:8px 11px" id="bCopiarUrlRes">📋 Copiar</button>
+          <button type="button" class="bm bwa" style="white-space:nowrap;padding:8px 11px" id="bEnviarLinkResWa">💬 WhatsApp</button>
+
         </div>
 
         <div class="row2" style="margin-bottom:8px">
@@ -2328,6 +2330,18 @@ if ($('bCopiarUrlRes')) {
   };
 }
 
+if ($('bEnviarLinkResWa')) {
+  $('bEnviarLinkResWa').onclick = () => {
+    const inp = $('bEnviarLinkResWa').parentElement?.querySelector('input');
+    const link = (inp?.value || '').trim();
+    if (!link) return;
+    const nombreNegocio = cfg.tallNom || 'nuestro centro de bienestar';
+    const msg = `¡Hola! 🌿 Te comparto el catálogo interactivo de *${nombreNegocio}* para que puedas ver nuestros tratamientos, productos y agendar tu turno online:\n\n🔗 ${link}`;
+    window.open('https://' + 'api.whatsapp' + '.com/send?text=' + encodeURIComponent(msg), '_blank');
+  };
+}
+
+
 let resPubCfg = null;
 let resPubSelServs = {};
 let resPubSelHers = {};
@@ -3555,6 +3569,8 @@ function iniciarAdminLicencias() {
   if (window._timerPresenciaAdmin) clearInterval(window._timerPresenciaAdmin);
   window._timerPresenciaAdmin = setInterval(renderListaLicencias, 30000);
 }
+
+
 renderMods(); calc();
   };
   if (document.readyState === 'loading') {
