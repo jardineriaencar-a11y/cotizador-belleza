@@ -2800,20 +2800,68 @@ async function enviarSolicitudReservaPublica(ownerUid) {
   }
 }
 
-let reservasOwner = [];
-let unsubReservasOwner = null;
-let reservaIdEnCotizador = null;
+let reservasCargaInicialLista = false;
+
+function notificarNuevaReservaApp(r) {
+  const titulo = '🌿 ¡Nueva Solicitud de Turno!';
+  const cuerpo = `${r.cli || 'Un cliente'} solicitó turno para el ${r.fec || ''} a las ${r.hora || ''}.`;
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(reg => {
+        reg.showNotification(titulo, {
+          body: cuerpo,
+          icon: '/icon.svg?v=2',
+          badge: '/icon.svg?v=2',
+          tag: 'nueva-reserva-' + (r.id || Date.now())
+        });
+      }).catch(() => new Notification(titulo, { body: cuerpo, icon: '/icon.svg?v=2' }));
+    } else {
+      new Notification(titulo, { body: cuerpo, icon: '/icon.svg?v=2' });
+    }
+  }
+
+  const toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:9999;background:#065f46;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.25);font-size:.84rem;max-width:310px;cursor:pointer;border:1.5px solid #34d399';
+  toast.innerHTML = `<div style="font-weight:800;margin-bottom:2px">${titulo}</div><div>${cuerpo}</div><div style="font-size:.72rem;color:#a7f3d0;margin-top:4px">Toca aquí para ver en Solicitudes Web →</div>`;
+  toast.onclick = () => {
+    toast.remove();
+    ['secCot','secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secAge'].forEach(s => $(s)?.classList.add('hd'));
+    $('secRes')?.classList.remove('hd');
+    if ($('secSub')) $('secSub').textContent = 'Solicitudes Web';
+  };
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 9000);
+}
 
 function cargarReservasOwner() {
   if (!uid) return;
   if (unsubReservasOwner) unsubReservasOwner();
+  reservasCargaInicialLista = false;
+
+  // Pedir permiso de notificaciones al abrir el panel (si aún no fue decidido)
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+
   unsubReservasOwner = db.collection('users').doc(uid).collection('reservas')
     .orderBy('creadoEn', 'desc')
     .onSnapshot(snap => {
+      if (reservasCargaInicialLista) {
+        snap.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            const nueva = { id: change.doc.id, ...change.doc.data() };
+            if (!nueva.estado || nueva.estado === 'pendiente') {
+              notificarNuevaReservaApp(nueva);
+            }
+          }
+        });
+      }
+      reservasCargaInicialLista = true;
       reservasOwner = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => !r.estado || r.estado === 'pendiente' || r.estado === 'confirmada').length;
+      if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => !r.estado || r.estado === 'pendiente' || r.estado === 'confirmada').length;
       renderReservasOwner();
-      renderAgenda();
+      if (typeof renderAgenda === 'function') renderAgenda();
     }, e => {
       console.error('Error escuchando reservas:', e);
     });
