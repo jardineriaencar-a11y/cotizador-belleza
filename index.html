@@ -142,6 +142,30 @@
       }
     }
 
+/* Realce uniforme al pasar el cursor en Solicitudes Web, Agenda y Compras */
+#resOwnerLst .hit,
+#ageLst .hit,
+#cLst .hit {
+  background: #ffffff;
+  border: 1.5px solid #e7e5e4;
+  border-left: 5px solid #065f46;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+#resOwnerLst .hit:hover,
+#ageLst .hit:hover,
+#cLst .hit:hover {
+  background: #f0fdf4;
+  border-color: #10b981;
+  border-left-color: #047857;
+  box-shadow: 0 6px 16px rgba(6, 95, 70, 0.12);
+  transform: translateY(-2px);
+}
+
+
 
 </style>
 </head>
