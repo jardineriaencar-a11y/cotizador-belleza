@@ -2763,9 +2763,9 @@ function crearUrlGoogleCalendar(item) {
 
   if (item.horaRango && item.horaRango.includes(':')) {
     const partes = item.horaRango.split(' a ');
-    const ini = (partes || '09:00').trim().replace(':', '') + '00';
-    const fin = (partes || partes || '10:00').trim().replace(':', '') + '00';
-    datesParam = `${fClean}T${ini}/${fClean}T${fin}`;
+    const hIni = String(partes[0] || '09:00').trim().replace(':', '') + '00';
+    const hFin = String(partes[1] || partes[0] || '10:00').trim().replace(':', '') + '00';
+    datesParam = `${fClean}T${hIni}/${fClean}T${hFin}`;
   }
 
   const params = new URLSearchParams({
