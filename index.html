@@ -398,18 +398,32 @@
     <div id="secAge" class="hd">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <h3 style="margin:0">🗓️ Agenda de Turnos Programados</h3>
-          <div style="display:flex;gap:6px;align-items:center">
-            <select id="ageFiltro" style="padding:6px 8px;font-size:.8rem;width:auto">
-              <option value="proximos">📅 Próximos y Hoy</option>
-              <option value="hoy">⭐ Solo Hoy</option>
-              <option value="todos">📋 Todos</option>
-            </select>
-            <input type="date" id="ageFecFiltro" style="padding:5px 8px;font-size:.8rem;width:auto">
+          <h3 style="margin:0">🗓️ Agenda y Calendario</h3>
+          <div style="display:flex;gap:4px;background:#f5f5f4;padding:3px;border-radius:10px;border:1px solid #d6d3d1">
+            <button type="button" id="bVistaDia" class="bm" style="background:transparent;color:#44403c;padding:5px 10px;font-size:.78rem">Día</button>
+            <button type="button" id="bVistaSem" class="bm" style="background:transparent;color:#44403c;padding:5px 10px;font-size:.78rem">Semana</button>
+            <button type="button" id="bVistaMes" class="bm" style="background:#065f46;color:#fff;padding:5px 10px;font-size:.78rem">Mes</button>
           </div>
         </div>
-        <p style="font-size:.77rem;color:#78716c;margin-bottom:10px">Visualiza tus turnos confirmados y presupuestos agendados, o agrégalos a tu Google Calendar con un clic.</p>
-        <div id="ageLst"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;background:#ecfdf5;padding:8px 10px;border-radius:10px;border:1px solid #a7f3d0;margin-bottom:10px">
+          <div style="display:flex;gap:5px;align-items:center">
+            <button type="button" id="bCalPrev" class="bm" style="background:#065f46;padding:5px 10px">◀</button>
+            <button type="button" id="bCalHoy" class="bm" style="background:#047857;padding:5px 10px;font-size:.78rem">Hoy</button>
+            <button type="button" id="bCalNext" class="bm" style="background:#065f46;padding:5px 10px">▶</button>
+          </div>
+          <div id="calTituloPeriodo" style="font-weight:800;color:#065f46;font-size:.92rem;text-transform:capitalize">Diciembre 2026</div>
+          <button type="button" id="bSyncGCal" class="bm" style="background:#2563eb;padding:5px 10px;font-size:.75rem">🔄 Sincronizar Google</button>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:.72rem;color:#57534e;margin-bottom:8px">
+          <span><strong style="color:#166534">●</strong> Presupuesto / Pagado</span>
+          <span><strong style="color:#d97706">●</strong> Solicitud Web</span>
+          <span><strong style="color:#2563eb">●</strong> Google Calendar</span>
+        </div>
+
+        <div id="calGridWrap"></div>
+        <div id="ageLst" style="margin-top:12px"></div>
       </div>
     </div>
 
@@ -660,6 +674,7 @@ firebase.initializeApp(firebaseConfig);
   auth.getRedirectResult().catch(e => { if (e && e.message && $('err')) $('err').textContent = e.message; });
   provider = new firebase.auth.GoogleAuthProvider();
   provider.addScope('https://' + 'www.googleapis' + '.com/auth/calendar.events');
+  provider.addScope('https://' + 'www.googleapis' + '.com/auth/calendar.readonly');
 
   let gcalAccessToken = localStorage.getItem('cot_gcal_token') || '';
 
@@ -2889,29 +2904,79 @@ function crearUrlGoogleCalendar(item) {
   return 'https://' + 'calendar.google' + '.com/calendar/render?' + params.toString();
 }
 
-function renderAgenda() {
-  const bx = $('ageLst');
-  if (!bx) return;
-  bx.innerHTML = '';
+let calVista = 'mes';
+let calFechaCursor = new Date();
+let calFechaSelIso = new Date().toISOString().slice(0, 10);
+let eventosGoogleCache = [];
 
-  const hoyObj = new Date();
-  const hoyIso = hoyObj.getFullYear() + '-' + String(hoyObj.getMonth() + 1).padStart(2, '0') + '-' + String(hoyObj.getDate()).padStart(2, '0');
+function aIsoLocal(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 
+async function cargarEventosGoogleCalendar(forzarPermiso = false) {
+  if (!gcalAccessToken) {
+    if (!forzarPermiso) return;
+    await autorizarGoogleCalendarSilencioso();
+    if (!gcalAccessToken) return;
+  }
+
+  const inicio = new Date(calFechaCursor.getFullYear(), calFechaCursor.getMonth() - 2, 1).toISOString();
+  const fin = new Date(calFechaCursor.getFullYear(), calFechaCursor.getMonth() + 4, 0, 23, 59, 59).toISOString();
+  const url = 'https://' + 'www.googleapis' + `.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(inicio)}&timeMax=${encodeURIComponent(fin)}&singleEvents=true&orderBy=startTime`;
+
+  try {
+    let resp = await fetch(url, { headers: { 'Authorization': 'Bearer ' + gcalAccessToken } });
+    if (resp.status === 401 && forzarPermiso) {
+      const nuevo = await autorizarGoogleCalendarSilencioso();
+      if (nuevo) resp = await fetch(url, { headers: { 'Authorization': 'Bearer ' + nuevo } });
+    }
+    if (!resp.ok) return;
+    const data = await resp.json();
+    eventosGoogleCache = (data.items || []).map(ev => {
+      const startRaw = ev.start?.dateTime || ev.start?.date || '';
+      const endRaw = ev.end?.dateTime || ev.end?.date || '';
+      const fIso = startRaw.slice(0, 10);
+      let horaTxt = 'Todo el día';
+      if (startRaw.includes('T')) {
+        const h1 = startRaw.slice(11, 16);
+        const h2 = endRaw.includes('T') ? endRaw.slice(11, 16) : '';
+        horaTxt = h2 ? `${h1} a ${h2}` : h1;
+      }
+      return {
+        idGCal: ev.id,
+        origen: 'google',
+        estadoTxt: '📅 GOOGLE CALENDAR',
+        estadoBg: '#dbeafe',
+        estadoCol: '#1d4ed8',
+        colorPunto: '#2563eb',
+        cli: ev.summary || 'Evento Google Calendar',
+        tel: '',
+        fecIso: fIso,
+        fecFmt: fIso.split('-').reverse().join('/'),
+        hora: horaTxt,
+        ubicacion: ev.location || 'Google Calendar',
+        detalle: (ev.description || '').replace(/\n/g, ' • ') || 'Evento sincronizado desde Google Calendar',
+        total: ''
+      };
+    });
+    renderAgenda();
+  } catch (e) {
+    console.warn('Error leyendo Google Calendar:', e);
+  }
+}
+function obtenerTodosEventosAgenda() {
   const eventos = [];
 
-  // 1. Turnos desde Presupuestos vigentes con fecha
   (cots || []).filter(c => !c.anulado).forEach(c => {
     let fIso = c.fecTurnoIso || '';
     let hRango = c.horaTurno || '';
-
-    // Compatibilidad con presupuestos anteriores que guardaban la fecha en dir o mue
     if (!fIso) {
       const mFec = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2})\/(\d{2})\/(\d{4})/);
-      if (mFec) fIso = `${mFec[3]}-${mFec[2]}-${mFec[1]}`;
+      if (mFec) fIso = `${mFec.at(3)}-${mFec.at(2)}-${mFec.at(1)}`;
     }
     if (!hRango) {
       const mHora = ((c.dir || '') + ' ' + (c.mue || '')).match(/(\d{2}:\d{2}\s*a\s*\d{2}:\d{2})/);
-      if (mHora) hRango = mHora[1];
+      if (mHora) hRango = mHora.at(0);
     }
     if (!fIso) return;
 
@@ -2919,16 +2984,16 @@ function renderAgenda() {
     const detServs = listaServs.filter(s => (s.nom || s.matNom || '').trim()).map(s => `${s.cant || 1}× ${s.nom || s.matNom}`);
     const detHers = (c.hers || []).filter(h => (h.nom || '').trim()).map(h => `${h.cant || 1}× ${h.nom}`);
 
-    const [yy, mm, dd] = fIso.split('-');
     eventos.push({
       origen: 'presupuesto',
       estadoTxt: c.pagado ? '✅ PAGADO' : '📄 PRESUPUESTO N° ' + fmtCorrelativo(c.num || 1),
       estadoBg: c.pagado ? '#dcfce7' : '#e0f2fe',
       estadoCol: c.pagado ? '#166534' : '#0369a1',
+      colorPunto: '#166534',
       cli: c.cli || 'Cliente',
       tel: c.tel || '',
       fecIso: fIso,
-      fecFmt: `${dd}/${mm}/${yy}`,
+      fecFmt: fIso.split('-').reverse().join('/'),
       hora: hRango || 'Horario a confirmar',
       ubicacion: c.dir || 'En el local',
       detalle: [...detServs, ...detHers].join(' • ') || 'Servicios de bienestar',
@@ -2936,20 +3001,17 @@ function renderAgenda() {
     });
   });
 
-  // 2. Turnos desde Solicitudes Web pendientes o confirmadas (aún no convertidas)
   (reservasOwner || []).forEach(r => {
     const est = r.estado || 'pendiente';
-    if (est === 'cancelada' || est === 'convertida') return;
-    if (!r.fecIso) return;
-
+    if (est === 'cancelada' || est === 'convertida' || !r.fecIso) return;
     const detServs = (r.servs || []).map(s => `${s.cant}× ${s.nom}`);
     const detHers = (r.hers || []).map(h => `${h.cant}× ${h.nom}`);
-
     eventos.push({
       origen: 'reserva',
-      estadoTxt: est === 'confirmada' ? '📲 RESERVA CONFIRMADA' : '⏳ SOLICITUD WEB',
+      estadoTxt: est === 'confirmada' ? '📲 CONFIRMADA' : '⏳ SOLICITUD WEB',
       estadoBg: est === 'confirmada' ? '#e0f2fe' : '#fef3c7',
       estadoCol: est === 'confirmada' ? '#0369a1' : '#92400e',
+      colorPunto: '#d97706',
       cli: r.cli || 'Cliente Web',
       tel: r.tel || '',
       fecIso: r.fecIso,
@@ -2961,56 +3023,165 @@ function renderAgenda() {
     });
   });
 
-  // Filtrar según selección del usuario
-  const filtro = $('ageFiltro')?.value || 'proximos';
-  const fecEsp = $('ageFecFiltro')?.value || '';
-
-  const filtrados = eventos.filter(ev => {
-    if (fecEsp) return ev.fecIso === fecEsp;
-    if (filtro === 'hoy') return ev.fecIso === hoyIso;
-    if (filtro === 'proximos') return ev.fecIso >= hoyIso;
-    return true;
+  eventosGoogleCache.forEach(gev => {
+    const yaExisteEnApp = eventos.some(e => e.fecIso === gev.fecIso && gev.cli.toLowerCase().includes((e.cli || '').toLowerCase()));
+    if (!yaExisteEnApp) eventos.push(gev);
   });
 
-  // Ordenar por fecha y hora ascendente (los más próximos primero)
-  filtrados.sort((a, b) => a.fecIso.localeCompare(b.fecIso) || a.hora.localeCompare(b.hora));
+  return eventos.sort((a, b) => a.fecIso.localeCompare(b.fecIso) || a.hora.localeCompare(b.hora));
+}
 
-  if (!filtrados.length) {
-    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:10px 0">No hay turnos agendados para el filtro seleccionado.</div>';
-    return;
-  }
+function renderTarjetaEventoAgenda(ev, hoyIso) {
+  const esHoy = ev.fecIso === hoyIso;
+  const descGCal = `Cliente: ${ev.cli}${ev.tel ? ' (' + ev.tel + ')' : ''}\nDetalle: ${ev.detalle}${ev.total ? '\nTotal: ' + ev.total : ''}`;
+  const urlGCal = crearUrlGoogleCalendar({
+    titulo: `🌿 ${ev.cli} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
+    fecIso: ev.fecIso,
+    horaRango: ev.hora,
+    desc: descGCal,
+    ubicacion: ev.ubicacion
+  });
 
-  filtrados.forEach(ev => {
-    const esHoy = ev.fecIso === hoyIso;
-    const descGCal = `Cliente: ${ev.cli}${ev.tel ? ' (' + ev.tel + ')' : ''}\nDetalle: ${ev.detalle}\nTotal: ${ev.total}`;
-    const urlGCal = crearUrlGoogleCalendar({
-      titulo: `🌿 ${ev.cli} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
-      fecIso: ev.fecIso,
-      horaRango: ev.hora,
-      desc: descGCal,
-      ubicacion: ev.ubicacion
-    });
-
-    const card = document.createElement('div');
-    card.className = 'hit';
-    if (esHoy) card.style.borderLeft = '5px solid #f59e0b';
-
-    card.innerHTML = `
+  return `
+    <div class="hit" style="border-left:5px solid ${ev.colorPunto}">
       <div class="hhd">
         <span>${esHoy ? '⭐ HOY • ' : ''}📅 ${ev.fecFmt} • ⏰ ${ev.hora}</span>
-        <span style="background:${ev.estadoBg};color:${ev.estadoCol};padding:2px 7px;border-radius:6px;font-size:.71rem;font-weight:700">${ev.estadoTxt}</span>
+        <span style="background:${ev.estadoBg};color:${ev.estadoCol};padding:2px 7px;border-radius:6px;font-size:.7rem;font-weight:700">${ev.estadoTxt}</span>
       </div>
-      <div style="font-size:.84rem;font-weight:700;color:#1c1917;margin-top:3px">👤 ${ev.cli} ${ev.tel ? `<span style="font-weight:400;color:#57534e">(${ev.tel})</span>` : ''}</div>
-      <div style="font-size:.78rem;color:#44403c;background:#f0fdf4;padding:6px 8px;border-radius:7px;margin-top:4px;width:100%">
-        <div>💆 ${ev.detalle}</div>
-        <div style="margin-top:2px;color:#065f46">📍 ${ev.ubicacion} • <strong>${ev.total}</strong></div>
+      <div style="font-size:.84rem;font-weight:700;color:#1c1917;margin-top:2px">👤 ${ev.cli} ${ev.tel ? `<span style="font-weight:400;color:#57534e">(${ev.tel})</span>` : ''}</div>
+      <div style="font-size:.77rem;color:#44403c;background:#f8fafc;padding:6px 8px;border-radius:7px;margin-top:4px;width:100%">
+        <div>${ev.detalle}</div>
+        <div style="margin-top:2px;color:#065f46">📍 ${ev.ubicacion}${ev.total ? ` • <strong>${ev.total}</strong>` : ''}</div>
       </div>
-      <div class="hacts" style="margin-top:8px">
-        <a href="${urlGCal}" target="_blank" class="bm" style="background:#2563eb;text-decoration:none;display:inline-flex;align-items:center;gap:4px">📅 Agendar en Google Calendar</a>
-      </div>`;
-    bx.appendChild(card);
-  });
+      ${ev.origen !== 'google' ? `
+        <div class="hacts" style="margin-top:6px">
+          <a href="${urlGCal}" target="_blank" class="bm" style="background:#2563eb;text-decoration:none;font-size:.74rem;padding:5px 9px">📅 Abrir en Google Calendar</a>
+        </div>` : ''}
+    </div>`;
 }
+function renderAgenda() {
+  const gridWrap = $('calGridWrap');
+  const bx = $('ageLst');
+  const lblPeriodo = $('calTituloPeriodo');
+  if (!gridWrap || !bx) return;
+
+  [['bVistaDia', 'dia'], ['bVistaSem', 'semana'], ['bVistaMes', 'mes']].forEach(([id, v]) => {
+    const btn = $(id);
+    if (!btn) return;
+    btn.style.background = calVista === v ? '#065f46' : 'transparent';
+    btn.style.color = calVista === v ? '#fff' : '#44403c';
+  });
+
+  const hoyIso = aIsoLocal(new Date());
+  const todosEventos = obtenerTodosEventosAgenda();
+  const mesesNom = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const diasCortos = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+  if (calVista === 'mes') {
+    const y = calFechaCursor.getFullYear(), m = calFechaCursor.getMonth();
+    if (lblPeriodo) lblPeriodo.textContent = `${mesesNom.at(m)} ${y}`;
+    const primerDia = new Date(y, m, 1).getDay();
+    const diasEnMes = new Date(y, m + 1, 0).getDate();
+
+    let html = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:.72rem;font-weight:700;color:#065f46;margin-bottom:4px">
+      ${diasCortos.map(d => `<div>${d}</div>`).join('')}
+    </div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">`;
+
+    for (let i = 0; i < primerDia; i++) html += `<div style="min-height:54px;background:#fafaf9;border-radius:8px"></div>`;
+
+    for (let d = 1; d <= diasEnMes; d++) {
+      const fIso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const evsDia = todosEventos.filter(e => e.fecIso === fIso);
+      const esSel = fIso === calFechaSelIso, esHoy = fIso === hoyIso;
+      const bg = esSel ? '#dcfce7' : (esHoy ? '#fef3c7' : '#fff');
+      const borde = esSel ? '2px solid #065f46' : (esHoy ? '1.5px solid #f59e0b' : '1px solid #e7e5e4');
+      const puntos = evsDia.slice(0, 4).map(e => `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${e.colorPunto}"></span>`).join('');
+      const miniNom = evsDia.length ? `<div style="font-size:.62rem;color:#065f46;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${evsDia.length} turno(s)</div>` : '';
+
+      html += `<div data-calday="${fIso}" style="min-height:56px;background:${bg};border:${borde};border-radius:8px;padding:4px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="font-size:.76rem;font-weight:${esHoy || esSel ? '800' : '600'};color:#1c1917">${d}</div>
+        <div style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${puntos}</div>
+        ${miniNom}
+      </div>`;
+    }
+    html += `</div>`;
+    gridWrap.innerHTML = html;
+
+    gridWrap.querySelectorAll('[data-calday]').forEach(cel => cel.onclick = () => {
+      calFechaSelIso = cel.dataset.calday;
+      const [yy, mm, dd] = calFechaSelIso.split('-').map(Number);
+      calFechaCursor = new Date(yy, mm - 1, dd);
+      renderAgenda();
+    });
+
+    const evsSel = todosEventos.filter(e => e.fecIso === calFechaSelIso);
+    bx.innerHTML = `<div style="font-size:.82rem;font-weight:800;color:#065f46;margin-bottom:6px;border-top:1px solid #e7e5e4;padding-top:8px">📋 Turnos del ${calFechaSelIso.split('-').reverse().join('/')} (${evsSel.length})</div>` +
+      (evsSel.length ? evsSel.map(e => renderTarjetaEventoAgenda(e, hoyIso)).join('') : '<div style="font-size:.8rem;color:#78716c;padding:6px 0">No hay citas registradas para este día.</div>');
+
+  } else if (calVista === 'semana') {
+    const base = new Date(calFechaCursor);
+    const inicioSem = new Date(base); inicioSem.setDate(base.getDate() - base.getDay());
+    const finSem = new Date(inicioSem); finSem.setDate(inicioSem.getDate() + 6);
+    if (lblPeriodo) lblPeriodo.textContent = `Semana ${inicioSem.getDate()}/${inicioSem.getMonth() + 1} al ${finSem.getDate()}/${finSem.getMonth() + 1}/${finSem.getFullYear()}`;
+
+    let html = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px">`;
+    const diasSemanaArr = [];
+    for (let i = 0; i < 7; i++) {
+      const dObj = new Date(inicioSem); dObj.setDate(inicioSem.getDate() + i);
+      const fIso = aIsoLocal(dObj); diasSemanaArr.push(fIso);
+      const cant = todosEventos.filter(e => e.fecIso === fIso).length;
+      const esSel = fIso === calFechaSelIso;
+      html += `<div data-calday="${fIso}" style="text-align:center;padding:6px 2px;border-radius:8px;cursor:pointer;background:${esSel ? '#065f46' : '#f5f5f4'};color:${esSel ? '#fff' : '#1c1917'};border:1px solid ${fIso === hoyIso ? '#f59e0b' : '#d6d3d1'}">
+        <div style="font-size:.68rem;font-weight:700">${diasCortos.at(i)}</div>
+        <div style="font-size:.86rem;font-weight:800">${dObj.getDate()}</div>
+        <div style="font-size:.65rem;opacity:.85">${cant > 0 ? cant + ' cita' : '-'}</div>
+      </div>`;
+    }
+    gridWrap.innerHTML = html + `</div>`;
+
+    gridWrap.querySelectorAll('[data-calday]').forEach(cel => cel.onclick = () => {
+      calFechaSelIso = cel.dataset.calday;
+      const [yy, mm, dd] = calFechaSelIso.split('-').map(Number);
+      calFechaCursor = new Date(yy, mm - 1, dd);
+      renderAgenda();
+    });
+
+    const evsSemana = todosEventos.filter(e => diasSemanaArr.includes(e.fecIso));
+    bx.innerHTML = evsSemana.length ? evsSemana.map(e => renderTarjetaEventoAgenda(e, hoyIso)).join('') : '<div style="font-size:.8rem;color:#78716c;padding:8px 0">No hay turnos agendados en esta semana.</div>';
+
+  } else {
+    const fIso = aIsoLocal(calFechaCursor);
+    calFechaSelIso = fIso;
+    if (lblPeriodo) lblPeriodo.textContent = `${diasCortos.at(calFechaCursor.getDay())} ${calFechaCursor.getDate()} de ${mesesNom.at(calFechaCursor.getMonth())} ${calFechaCursor.getFullYear()}`;
+    gridWrap.innerHTML = '';
+    const evsDia = todosEventos.filter(e => e.fecIso === fIso);
+    bx.innerHTML = evsDia.length ? evsDia.map(e => renderTarjetaEventoAgenda(e, hoyIso)).join('') : '<div style="font-size:.82rem;color:#78716c;padding:12px 0;text-align:center">✨ Día libre: no tienes citas agendadas para esta fecha.</div>';
+  }
+}
+
+if ($('bVistaDia')) $('bVistaDia').onclick = () => { calVista = 'dia'; renderAgenda(); };
+if ($('bVistaSem')) $('bVistaSem').onclick = () => { calVista = 'semana'; renderAgenda(); };
+if ($('bVistaMes')) $('bVistaMes').onclick = () => { calVista = 'mes'; renderAgenda(); };
+if ($('bCalHoy')) $('bCalHoy').onclick = () => { calFechaCursor = new Date(); calFechaSelIso = aIsoLocal(calFechaCursor); renderAgenda(); };
+if ($('bCalPrev')) $('bCalPrev').onclick = () => {
+  if (calVista === 'mes') calFechaCursor.setMonth(calFechaCursor.getMonth() - 1);
+  else if (calVista === 'semana') calFechaCursor.setDate(calFechaCursor.getDate() - 7);
+  else calFechaCursor.setDate(calFechaCursor.getDate() - 1);
+  calFechaSelIso = aIsoLocal(calFechaCursor); renderAgenda();
+};
+if ($('bCalNext')) $('bCalNext').onclick = () => {
+  if (calVista === 'mes') calFechaCursor.setMonth(calFechaCursor.getMonth() + 1);
+  else if (calVista === 'semana') calFechaCursor.setDate(calFechaCursor.getDate() + 7);
+  else calFechaCursor.setDate(calFechaCursor.getDate() + 1);
+  calFechaSelIso = aIsoLocal(calFechaCursor); renderAgenda();
+};
+if ($('bSyncGCal')) $('bSyncGCal').onclick = async () => {
+  $('bSyncGCal').textContent = '⏳ Sincronizando...';
+  await cargarEventosGoogleCalendar(true);
+  $('bSyncGCal').textContent = '🔄 Sincronizar Google';
+};
+
+
 
 if ($('ageFiltro')) $('ageFiltro').onchange = () => { if ($('ageFecFiltro')) $('ageFecFiltro').value = ''; renderAgenda(); };
 if ($('ageFecFiltro')) $('ageFecFiltro').onchange = renderAgenda;
