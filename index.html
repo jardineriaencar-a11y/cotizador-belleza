@@ -2752,7 +2752,7 @@ function actualizarHorariosCotizador() {
   const [y, m, d] = fecStr.split('-').map(Number);
   const fechaObj = new Date(y, m - 1, d);
   const diaSem = fechaObj.getDay();
-  const diasHab = Array.isArray(cfg.resDiasSem) ? cfg.resDiasSem.map(Number) :;
+  const diasHab = Array.isArray(cfg.resDiasSem) ? cfg.resDiasSem.map(Number) :[1,2,3,4,5,6];
 
   if (!diasHab.includes(diaSem)) {
     sel.innerHTML = '<option value="">Día no laborable</option>';
@@ -2799,7 +2799,7 @@ function actualizarHorariosPublicos() {
   const [y, m, d] = fecStr.split('-').map(Number);
   const fechaObj = new Date(y, m - 1, d);
   const diaSem = fechaObj.getDay();
-  const diasHab = Array.isArray(resPubCfg.resDiasSem) ? resPubCfg.resDiasSem.map(Number) :;
+  const diasHab = Array.isArray(resPubCfg.resDiasSem) ? resPubCfg.resDiasSem.map(Number) : [1, 2, 3, 4, 5, 6];
 
   if (!diasHab.includes(diaSem)) {
     sel.innerHTML = '<option value="">Cerrado este día</option>';
