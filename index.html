@@ -2824,6 +2824,10 @@ async function enviarSolicitudReservaPublica(ownerUid) {
   }
 }
 
+var reservasOwner = [];
+var unsubReservasOwner = null;
+
+
 let reservasCargaInicialLista = false;
 
 function notificarNuevaReservaApp(r) {
