@@ -1278,7 +1278,10 @@ function renderHers() {
   document.addEventListener('click', e => {
     if (inputActivo && e.target !== inputActivo && !drop.contains(e.target)) cerrarDrop();
   });
-  window.addEventListener('scroll', cerrarDrop, true);
+  window.addEventListener('scroll', e => {
+    if (e.target === drop || drop.contains(e.target)) return;
+    cerrarDrop();
+  }, true);
 })();
 
 
