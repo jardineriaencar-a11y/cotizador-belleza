@@ -2078,6 +2078,103 @@ function renderGestorClasificaciones(tipo, contenedorId) {
   });
 }
 
+function abrirModalServicio(idx) {
+  const m = cfg.mats[idx];
+  if (!m) return;
+
+  let modal = $('modalServDet');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalServDet';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const preSesion = Math.round(parseFloat(m.pre) || 0);
+  const durMin = parseInt(m.anc, 10) || 60;
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:460px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #10b981;max-height:92vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#065f46;font-size:1.05rem">💆 Ficha del Servicio / Tratamiento</h3>
+        <button type="button" id="mServClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <div class="fg" style="margin-bottom:10px">
+        <label style="font-size:.78rem;color:#44403c">Nombre del Servicio</label>
+        <input type="text" id="mServNom" value="${(m.nom || '').replace(/"/g, '&quot;')}" style="font-weight:700">
+      </div>
+
+      <div class="fg" style="margin-bottom:10px">
+        <label style="font-size:.78rem;color:#44403c">Clasificación / Subclasificación</label>
+        <select id="mServCat">${generarOpcionesCatsHtml('servs', m.catId || '', false, 'Sin clasificación')}</select>
+      </div>
+
+      <div class="row2" style="margin-bottom:10px">
+        <div>
+          <label style="font-size:.78rem;color:#065f46">Precio por Sesión (Gs.)</label>
+          <input type="number" id="mServPre" value="${preSesion}" step="5000" style="font-weight:800;border-color:#10b981">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:#047857">Duración (minutos)</label>
+          <input type="number" id="mServDur" value="${durMin}" step="5" min="5" style="font-weight:700">
+        </div>
+      </div>
+
+      <div class="fg" style="margin-bottom:14px">
+        <label style="font-size:.78rem;color:#44403c">Descripción / Protocolo interno (opcional)</label>
+        <input type="text" id="mServNota" value="${(m.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Contraindicaciones, cabina, preparación...">
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:space-between">
+        ${cfg.mats.length > 1 ? `<button type="button" id="mServDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>` : '<span></span>'}
+        <div style="display:flex;gap:8px">
+          <button type="button" id="mServCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+          <button type="button" id="mServSave" class="bm" style="background:#065f46;padding:9px 16px;font-weight:700">💾 Guardar Cambios</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+
+  $('mServClose').onclick = cerrar;
+  $('mServCancel').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+
+  if ($('mServDel')) {
+    $('mServDel').onclick = async () => {
+      if (!confirm(`¿Eliminar el servicio "${m.nom}" del catálogo?`)) return;
+      cfg.mats.splice(idx, 1);
+      renderCfgLists();
+      cerrar();
+      if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+    };
+  }
+
+  $('mServSave').onclick = async () => {
+    const nomNuevo = $('mServNom').value.trim();
+    if (!nomNuevo) { alert('El nombre del servicio no puede quedar vacío.'); return; }
+
+    cfg.mats[idx] = {
+      ...cfg.mats[idx],
+      nom: nomNuevo,
+      catId: $('mServCat').value || '',
+      pre: Math.round(parseFloat($('mServPre').value) || 0),
+      anc: parseInt($('mServDur').value, 10) || 60,
+      nota: $('mServNota').value.trim()
+    };
+
+    renderCfgLists();
+    cerrar();
+    if (uid) {
+      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+    }
+  };
+}
+
+
 function abrirModalProducto(idx) {
   const h = cfg.hers[idx];
   if (!h) return;
@@ -2233,35 +2330,29 @@ function renderCfgLists() {
     if (fMat && !m.nom.toLowerCase().includes(fMat)) return;
     if (idsPermitidosMat && !idsPermitidosMat.includes(m.catId || '')) return;
 
+    const durMin = parseInt(m.anc, 10) || 60;
+    const rutaCat = obtenerRutaCat(m.catId, cfg.cats);
+
     const r = document.createElement('div');
-    r.className = 'pbox';
-    r.style.cssText = 'margin-bottom:8px;background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:8px';
-    r.innerHTML = `<div class="lrow" style="margin-bottom:6px">
-      <input type="text" value="${m.nom.replace(/"/g, '&quot;')}" data-mi="${i}" data-mk="nom" style="padding:6px 8px;font-size:.83rem;font-weight:700;background:#fff;border:1px solid #d6d3d1">
-      <input type="number" value="${m.pre}" placeholder="Gs./sesión" data-mi="${i}" data-mk="pre" style="padding:6px 8px;font-size:.83rem;font-weight:600;max-width:110px;background:#fff;border:1px solid #d6d3d1">
-      ${cfg.mats.length > 1 ? `<button type="button" class="bm bdel" data-dm="${i}">✕</button>` : ''}
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.76rem;color:#065f46">
-      <div style="display:flex;align-items:center;gap:5px">
-        <span style="font-weight:600">⏱️ Min:</span>
-        <input type="number" value="${m.anc || 60}" step="5" data-mi="${i}" data-mk="anc" style="padding:5px;font-size:.8rem;max-width:68px;background:#fff;border:1px solid #d6d3d1">
+    r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:.15s';
+    r.onmouseenter = () => { r.style.background = '#f0fdf4'; r.style.borderColor = '#10b981'; };
+    r.onmouseleave = () => { r.style.background = '#fff'; r.style.borderColor = '#e7e5e4'; r.style.borderLeftColor = '#065f46'; };
+
+    r.innerHTML = `
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.86rem;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.nom}</div>
+        <div style="font-size:.74rem;color:#57534e;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span style="color:#065f46;font-weight:700">${gs(m.pre || 0)}</span>
+          <span style="background:#ecfdf5;color:#047857;padding:1px 7px;border-radius:99px;font-weight:700">⏱️ ${durMin} min</span>
+          ${rutaCat ? `<span style="color:#0369a1;font-weight:600">🏷️ ${rutaCat}</span>` : ''}
+        </div>
       </div>
-      <select data-mi="${i}" data-mk="catId" style="padding:5px 8px;font-size:.78rem;background:#fff;border:1px solid #d6d3d1;flex:1;min-width:160px">
-        ${generarOpcionesCatsHtml('servs', m.catId || '', false, 'Sin clasificación')}
-      </select>
-    </div>`;
+      <span style="font-size:.78rem;color:#047857;font-weight:700;white-space:nowrap">✏️ Editar ›</span>
+    `;
+
+    r.onclick = () => abrirModalServicio(i);
     ml.appendChild(r);
   });
-
-  ml.querySelectorAll('[data-mi]').forEach(el => {
-    const handler = e => {
-      const i = +e.target.dataset.mi, k = e.target.dataset.mk;
-      cfg.mats[i][k] = (k === 'nom' || k === 'catId') ? e.target.value : (parseFloat(e.target.value) || 0);
-    };
-    el.oninput = handler;
-    el.onchange = handler;
-  });
-  ml.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { cfg.mats.splice(+b.dataset.dm, 1); renderCfgLists(); });
 
   // --- 2. PRODUCTOS ---
   renderGestorClasificaciones('hers', 'busqHer');
