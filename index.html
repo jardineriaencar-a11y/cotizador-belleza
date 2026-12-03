@@ -1952,12 +1952,158 @@ function actualizarTabsCatalogoAdmin(bloqueServs, bloqueProds) {
   }
 }
 
+// --- ÁRBOL DE CLASIFICACIONES ILIMITADAS ---
+function asegurarCatsCfg() {
+  if (!Array.isArray(cfg.cats)) cfg.cats = new Array();
+}
+
+function obtenerRutaCat(catId, listaCats) {
+  const arr = listaCats || cfg.cats || new Array();
+  if (!catId) return '';
+  const partes = new Array();
+  let actual = arr.find(c => c.id === catId);
+  let guardia = 0;
+  while (actual && guardia < 20) {
+    partes.unshift(actual.nom);
+    actual = actual.parentId ? arr.find(c => c.id === actual.parentId) : null;
+    guardia++;
+  }
+  return partes.join(' › ');
+}
+
+function obtenerDescendientesCat(catId, listaCats) {
+  const arr = listaCats || cfg.cats || new Array();
+  const ids = new Array(catId);
+  let agregado = true;
+  while (agregado) {
+    agregado = false;
+    arr.forEach(c => {
+      if (c.parentId && ids.includes(c.parentId) && !ids.includes(c.id)) {
+        ids.push(c.id);
+        agregado = true;
+      }
+    });
+  }
+  return ids;
+}
+
+function generarOpcionesCatsHtml(tipo, selectedId = '', incluirTodos = false, textoVacio = 'Sin clasificación') {
+  asegurarCatsCfg();
+  const delTipo = cfg.cats.filter(c => c.tipo === tipo);
+  let html = incluirTodos
+    ? `<option value="">📂 Todas las clasificaciones</option>`
+    : `<option value="">🏷️ ${textoVacio}</option>`;
+
+  const recorrer = (parentId, nivel) => {
+    const hijos = delTipo.filter(c => (c.parentId || '') === parentId);
+    hijos.forEach(h => {
+      const sangria = '— '.repeat(nivel);
+      const sel = h.id === selectedId ? 'selected' : '';
+      html += `<option value="${h.id}" ${sel}>${sangria}${h.nom}</option>`;
+      recorrer(h.id, nivel + 1);
+    });
+  };
+  recorrer('', 0);
+  return html;
+}
+
+function renderGestorClasificaciones(tipo, contenedorId) {
+  asegurarCatsCfg();
+  const host = $(contenedorId);
+  if (!host) return;
+
+  const boxId = `catMgr_${tipo}`;
+  let box = $(boxId);
+  if (!box) {
+    box = document.createElement('div');
+    box.id = boxId;
+    box.style.cssText = 'background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-bottom:10px';
+    host.parentElement.insertBefore(box, host);
+  }
+
+  const delTipo = cfg.cats.filter(c => c.tipo === tipo);
+  let listaArbolHtml = '';
+  const pintarArbol = (parentId, nivel) => {
+    delTipo.filter(c => (c.parentId || '') === parentId).forEach(c => {
+      listaArbolHtml += `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;margin-left:${nivel * 14}px;border-left:${nivel > 0 ? '2px solid #10b981' : 'none'};font-size:.77rem;background:#fff;border-radius:6px;margin-bottom:3px">
+          <span>${nivel > 0 ? '↳ ' : '📁 '}<strong>${c.nom}</strong></span>
+          <button type="button" class="bm bdel" data-delcat="${c.id}" style="padding:2px 7px;font-size:.7rem">✕</button>
+        </div>`;
+      pintarArbol(c.id, nivel + 1);
+    });
+  };
+  pintarArbol('', 0);
+
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" id="tog_${boxId}">
+      <span style="font-size:.79rem;font-weight:700;color:#065f46">🗂️ Gestionar Clasificaciones y Subclasificaciones (${delTipo.length})</span>
+      <span style="font-size:.75rem;color:#047857;font-weight:700">▼ Abrir / Cerrar</span>
+    </div>
+    <div id="body_${boxId}" class="hd" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:8px">
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin-bottom:8px">
+        <select id="par_${boxId}" style="padding:6px;font-size:.78rem">${generarOpcionesCatsHtml(tipo, '', false, 'Nivel Principal (Raíz)')}</select>
+        <input type="text" id="nom_${boxId}" placeholder="Nombre categoría o sub..." style="padding:6px;font-size:.78rem">
+        <button type="button" id="add_${boxId}" class="bm" style="background:#065f46;padding:6px 10px;font-size:.78rem">+ Crear</button>
+      </div>
+      <div style="max-height:150px;overflow-y:auto">${listaArbolHtml || '<div style="font-size:.75rem;color:#78716c">Aún no creaste clasificaciones aquí.</div>'}</div>
+    </div>
+  `;
+
+  $(`tog_${boxId}`).onclick = () => $(`body_${boxId}`)?.classList.toggle('hd');
+
+  $(`add_${boxId}`).onclick = () => {
+    const nom = ($(`nom_${boxId}`)?.value || '').trim();
+    const parentId = $(`par_${boxId}`)?.value || '';
+    if (!nom) return;
+    cfg.cats.push({
+      id: 'cat_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      nom,
+      parentId,
+      tipo
+    });
+    renderCfgLists();
+    $(`body_${boxId}`)?.classList.remove('hd');
+  };
+
+  box.querySelectorAll('[data-delcat]').forEach(btn => btn.onclick = () => {
+    const idDel = btn.dataset.delcat;
+    const aBorrar = obtenerDescendientesCat(idDel, cfg.cats);
+    if (!confirm('¿Eliminar esta clasificación y sus subclasificaciones?')) return;
+    cfg.cats = cfg.cats.filter(c => !aBorrar.includes(c.id));
+    cfg.mats.forEach(m => { if (aBorrar.includes(m.catId)) m.catId = ''; });
+    cfg.hers.forEach(h => { if (aBorrar.includes(h.catId)) h.catId = ''; });
+    renderCfgLists();
+    $(`body_${boxId}`)?.classList.remove('hd');
+  });
+}
+
 
 function renderCfgLists() {
+  asegurarCatsCfg();
+
+  // --- 1. SERVICIOS ---
+  renderGestorClasificaciones('servs', 'busqMat');
+
+  let selFiltroMat = $('filtroCatMat');
+  if (!selFiltroMat && $('busqMat')) {
+    selFiltroMat = document.createElement('select');
+    selFiltroMat.id = 'filtroCatMat';
+    selFiltroMat.style.cssText = 'margin-bottom:8px;padding:7px;font-size:.81rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
+    $('busqMat').parentElement.insertBefore(selFiltroMat, $('busqMat').nextSibling);
+    selFiltroMat.onchange = renderCfgLists;
+  }
+  const catFiltroMatVal = selFiltroMat ? selFiltroMat.value : '';
+  if (selFiltroMat) selFiltroMat.innerHTML = generarOpcionesCatsHtml('servs', catFiltroMatVal, true);
+
+  const idsPermitidosMat = catFiltroMatVal ? obtenerDescendientesCat(catFiltroMatVal, cfg.cats) : null;
   const fMat = ($('busqMat')?.value || '').trim().toLowerCase();
   const ml = $('cfgMatLst'); ml.innerHTML = '';
+
   cfg.mats.forEach((m, i) => {
     if (fMat && !m.nom.toLowerCase().includes(fMat)) return;
+    if (idsPermitidosMat && !idsPermitidosMat.includes(m.catId || '')) return;
+
     const r = document.createElement('div');
     r.className = 'pbox';
     r.style.cssText = 'margin-bottom:8px;background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:8px';
@@ -1966,32 +2112,58 @@ function renderCfgLists() {
       <input type="number" value="${m.pre}" placeholder="Gs./sesión" data-mi="${i}" data-mk="pre" style="padding:6px 8px;font-size:.83rem;font-weight:600;max-width:110px;background:#fff;border:1px solid #d6d3d1">
       ${cfg.mats.length > 1 ? `<button type="button" class="bm bdel" data-dm="${i}">✕</button>` : ''}
     </div>
-    <div class="lrow" style="font-size:.76rem;color:#065f46;align-items:center;gap:6px">
-      <span style="font-weight:600">⏱️ Duración (min):</span>
-      <input type="number" value="${m.anc || 60}" step="5" data-mi="${i}" data-mk="anc" style="padding:5px;font-size:.8rem;max-width:74px;background:#fff;border:1px solid #d6d3d1">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.76rem;color:#065f46">
+      <div style="display:flex;align-items:center;gap:5px">
+        <span style="font-weight:600">⏱️ Min:</span>
+        <input type="number" value="${m.anc || 60}" step="5" data-mi="${i}" data-mk="anc" style="padding:5px;font-size:.8rem;max-width:68px;background:#fff;border:1px solid #d6d3d1">
+      </div>
+      <select data-mi="${i}" data-mk="catId" style="padding:5px 8px;font-size:.78rem;background:#fff;border:1px solid #d6d3d1;flex:1;min-width:160px">
+        ${generarOpcionesCatsHtml('servs', m.catId || '', false, 'Sin clasificación')}
+      </select>
     </div>`;
     ml.appendChild(r);
   });
-  ml.querySelectorAll('[data-mi]').forEach(el => el.oninput = e => {
-    const i = +e.target.dataset.mi, k = e.target.dataset.mk;
-    cfg.mats[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
+
+  ml.querySelectorAll('[data-mi]').forEach(el => {
+    const handler = e => {
+      const i = +e.target.dataset.mi, k = e.target.dataset.mk;
+      cfg.mats[i][k] = (k === 'nom' || k === 'catId') ? e.target.value : (parseFloat(e.target.value) || 0);
+    };
+    el.oninput = handler;
+    el.onchange = handler;
   });
   ml.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { cfg.mats.splice(+b.dataset.dm, 1); renderCfgLists(); });
 
+  // --- 2. PRODUCTOS ---
+  renderGestorClasificaciones('hers', 'busqHer');
+
+  let selFiltroHer = $('filtroCatHer');
+  if (!selFiltroHer && $('busqHer')) {
+    selFiltroHer = document.createElement('select');
+    selFiltroHer.id = 'filtroCatHer';
+    selFiltroHer.style.cssText = 'margin-bottom:8px;padding:7px;font-size:.81rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
+    $('busqHer').parentElement.insertBefore(selFiltroHer, $('busqHer').nextSibling);
+    selFiltroHer.onchange = renderCfgLists;
+  }
+  const catFiltroHerVal = selFiltroHer ? selFiltroHer.value : '';
+  if (selFiltroHer) selFiltroHer.innerHTML = generarOpcionesCatsHtml('hers', catFiltroHerVal, true);
+
+  const idsPermitidosHer = catFiltroHerVal ? obtenerDescendientesCat(catFiltroHerVal, cfg.cats) : null;
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
-
   const esMovil = window.innerWidth <= 640;
 
   if (!esMovil) {
     const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
-    hdr.innerHTML = `<span>Producto</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
+    hdr.style.cssText = 'display:grid;grid-template-columns:1.35fr 1fr .8fr .8fr .85fr .6fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
+    hdr.innerHTML = `<span>Producto</span><span>Clasificación</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
     hl.appendChild(hdr);
   }
 
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
+    if (idsPermitidosHer && !idsPermitidosHer.includes(h.catId || '')) return;
+
     const stockActual = parseFloat(h.stock) || 0;
     const costoUlt = Math.round(parseFloat(h.costoUlt) || 0);
     const costoProm = Math.round(parseFloat(h.costoProm) || 0);
@@ -2001,44 +2173,42 @@ function renderCfgLists() {
     if (esMovil) {
       r.style.cssText = 'background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:8px;margin-bottom:8px';
       r.innerHTML = `
-        <div class="lrow" style="margin-bottom:6px">
+        <div class="lrow" style="margin-bottom:5px">
           <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px 8px;font-size:.83rem;font-weight:700;background:#fff;flex:1">
           <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 9px">✕</button>
         </div>
+        <div style="margin-bottom:6px">
+          <select data-hi="${i}" data-hk="catId" style="padding:5px 8px;font-size:.78rem;background:#fff;border:1px solid #d6d3d1">
+            ${generarOpcionesCatsHtml('hers', h.catId || '', false, 'Sin clasificación')}
+          </select>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr .75fr;gap:5px">
-          <div>
-            <label style="font-size:.67rem;color:#57534e;margin-bottom:2px">Últ. Costo</label>
-            <input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:5px;font-size:.78rem;background:#fff;color:#57534e">
-          </div>
-          <div>
-            <label style="font-size:.67rem;color:#0369a1;margin-bottom:2px">Costo Prom.</label>
-            <input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:5px;font-size:.78rem;background:#fff;color:#0369a1;font-weight:600">
-          </div>
-          <div>
-            <label style="font-size:.67rem;color:#065f46;margin-bottom:2px">P. Venta</label>
-            <input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700">
-          </div>
-          <div>
-            <label style="font-size:.67rem;color:${colorStock};margin-bottom:2px">Stock</label>
-            <input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}">
-          </div>
+          <div><label style="font-size:.67rem;color:#57534e;margin-bottom:2px">Últ. Costo</label><input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:5px;font-size:.78rem;background:#fff;color:#57534e"></div>
+          <div><label style="font-size:.67rem;color:#0369a1;margin-bottom:2px">Costo Prom.</label><input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:5px;font-size:.78rem;background:#fff;color:#0369a1;font-weight:600"></div>
+          <div><label style="font-size:.67rem;color:#065f46;margin-bottom:2px">P. Venta</label><input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700"></div>
+          <div><label style="font-size:.67rem;color:${colorStock};margin-bottom:2px">Stock</label><input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}"></div>
         </div>`;
     } else {
-      r.style.cssText = 'display:grid;grid-template-columns:1.5fr .85fr .85fr .9fr .65fr auto;gap:5px;margin-bottom:5px;align-items:center';
+      r.style.cssText = 'display:grid;grid-template-columns:1.35fr 1fr .8fr .8fr .85fr .6fr auto;gap:5px;margin-bottom:5px;align-items:center';
       r.innerHTML = `
         <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.79rem;min-width:0">
-        <input type="number" value="${costoUlt}" title="Último precio de compra" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
-        <input type="number" value="${costoProm}" title="Costo promedio ponderado" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
-        <input type="number" value="${h.pre || 0}" title="Precio de venta al público" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
-        <input type="number" value="${stockActual}" title="Stock disponible" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
+        <select data-hi="${i}" data-hk="catId" style="padding:6px;font-size:.76rem;min-width:0;background:#fff">${generarOpcionesCatsHtml('hers', h.catId || '', false, 'Sin clasif.')}</select>
+        <input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
+        <input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
+        <input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
+        <input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
         <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 8px">✕</button>`;
     }
     hl.appendChild(r);
   });
 
-  hl.querySelectorAll('[data-hi]').forEach(el => el.oninput = e => {
-    const i = +e.target.dataset.hi, k = e.target.dataset.hk;
-    cfg.hers[i][k] = k === 'nom' ? e.target.value : (parseFloat(e.target.value) || 0);
+  hl.querySelectorAll('[data-hi]').forEach(el => {
+    const handler = e => {
+      const i = +e.target.dataset.hi, k = e.target.dataset.hk;
+      cfg.hers[i][k] = (k === 'nom' || k === 'catId') ? e.target.value : (parseFloat(e.target.value) || 0);
+    };
+    el.oninput = handler;
+    el.onchange = handler;
   });
   hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
   prepararTabsCatalogoAdmin();
@@ -2532,7 +2702,29 @@ function renderCatalogoPublico() {
   const contS = $('resPubServs');
   contS.innerHTML = '';
 
-  (resPubCfg.mats || []).forEach((m, idx) => {
+  const catsPubS = (resPubCfg.cats || new Array()).filter(c => c.tipo === 'servs');
+  let selPubS = $('resPubFiltroCatS');
+  if (catsPubS.length && !selPubS) {
+    selPubS = document.createElement('select');
+    selPubS.id = 'resPubFiltroCatS';
+    selPubS.style.cssText = 'margin-bottom:8px;padding:7px;font-size:.82rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
+    contS.parentElement.insertBefore(selPubS, contS);
+    selPubS.onchange = renderCatalogoPublico;
+  }
+  const fCatPubS = selPubS ? selPubS.value : '';
+  if (selPubS) {
+    let optsS = '<option value="">📂 Todos los servicios</option>';
+    const recS = (pid, niv) => catsPubS.filter(c => (c.parentId || '') === pid).forEach(c => {
+      optsS += `<option value="${c.id}" ${c.id === fCatPubS ? 'selected' : ''}>${'— '.repeat(niv)}${c.nom}</option>`;
+      recS(c.id, niv + 1);
+    });
+    recS('', 0);
+    selPubS.innerHTML = optsS;
+  }
+  const idsPubS = fCatPubS ? obtenerDescendientesCat(fCatPubS, resPubCfg.cats) : null;
+
+  (resPubCfg.mats || new Array()).forEach((m, idx) => {
+    if (idsPubS && !idsPubS.includes(m.catId || '')) return;
     const cant = resPubSelServs[idx] || 0;
     const dur = parseInt(m.anc, 10) || 60;
     const preTxt = mostrarPre ? gs(m.pre || 0) : 'Consultar';
@@ -2566,14 +2758,37 @@ function renderCatalogoPublico() {
 
   const contH = $('resPubHers');
   contH.innerHTML = '';
-  const listaH = resPubCfg.hers || [];
+  const listaH = resPubCfg.hers || new Array();
   if (!listaH.length) {
     $('resPubHMapWrap').style.display = 'none';
+    prepararTabsCatalogoPublico();
     return;
   }
   $('resPubHMapWrap').style.display = 'block';
 
+  const catsPubH = (resPubCfg.cats || new Array()).filter(c => c.tipo === 'hers');
+  let selPubH = $('resPubFiltroCatH');
+  if (catsPubH.length && !selPubH) {
+    selPubH = document.createElement('select');
+    selPubH.id = 'resPubFiltroCatH';
+    selPubH.style.cssText = 'margin-bottom:8px;padding:7px;font-size:.82rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
+    contH.parentElement.insertBefore(selPubH, contH);
+    selPubH.onchange = renderCatalogoPublico;
+  }
+  const fCatPubH = selPubH ? selPubH.value : '';
+  if (selPubH) {
+    let optsH = '<option value="">📂 Todos los productos</option>';
+    const recH = (pid, niv) => catsPubH.filter(c => (c.parentId || '') === pid).forEach(c => {
+      optsH += `<option value="${c.id}" ${c.id === fCatPubH ? 'selected' : ''}>${'— '.repeat(niv)}${c.nom}</option>`;
+      recH(c.id, niv + 1);
+    });
+    recH('', 0);
+    selPubH.innerHTML = optsH;
+  }
+  const idsPubH = fCatPubH ? obtenerDescendientesCat(fCatPubH, resPubCfg.cats) : null;
+
   listaH.forEach((h, idx) => {
+    if (idsPubH && !idsPubH.includes(h.catId || '')) return;
     const cant = resPubSelHers[idx] || 0;
     const preTxt = mostrarPre ? gs(h.pre || 0) : 'Consultar';
     const card = document.createElement('div');
@@ -2604,7 +2819,6 @@ function renderCatalogoPublico() {
     actualizarResumenPublico();
   });
   prepararTabsCatalogoPublico();
-
 }
 
 function calcularTotalesPublicos() {
