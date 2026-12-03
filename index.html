@@ -2078,6 +2078,135 @@ function renderGestorClasificaciones(tipo, contenedorId) {
   });
 }
 
+function abrirModalProducto(idx) {
+  const h = cfg.hers[idx];
+  if (!h) return;
+
+  let modal = $('modalProdDet');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalProdDet';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const costoUlt = Math.round(parseFloat(h.costoUlt) || 0);
+  const costoProm = Math.round(parseFloat(h.costoProm) || 0);
+  const preVenta = Math.round(parseFloat(h.pre) || 0);
+  const stockAct = parseFloat(h.stock) || 0;
+  const baseCosto = costoProm > 0 ? costoProm : costoUlt;
+  const ganancia = preVenta - baseCosto;
+  const margenPct = preVenta > 0 && baseCosto > 0 ? Math.round((ganancia / preVenta) * 100) : 0;
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:460px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #10b981;max-height:92vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#065f46;font-size:1.05rem">🧴 Ficha del Producto</h3>
+        <button type="button" id="mProdClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <div class="fg" style="margin-bottom:10px">
+        <label style="font-size:.78rem;color:#44403c">Nombre del Producto</label>
+        <input type="text" id="mProdNom" value="${(h.nom || '').replace(/"/g, '&quot;')}" style="font-weight:700">
+      </div>
+
+      <div class="fg" style="margin-bottom:10px">
+        <label style="font-size:.78rem;color:#44403c">Clasificación / Subclasificación</label>
+        <select id="mProdCat">${generarOpcionesCatsHtml('hers', h.catId || '', false, 'Sin clasificación')}</select>
+      </div>
+
+      <div class="row2" style="margin-bottom:10px">
+        <div>
+          <label style="font-size:.78rem;color:#57534e">Último Costo (Gs.)</label>
+          <input type="number" id="mProdCostoUlt" value="${costoUlt}">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:#0369a1">Costo Promedio (Gs.)</label>
+          <input type="number" id="mProdCostoProm" value="${costoProm}" style="color:#0369a1;font-weight:700">
+        </div>
+      </div>
+
+      <div class="row2" style="margin-bottom:10px">
+        <div>
+          <label style="font-size:.78rem;color:#065f46">Precio de Venta (Gs.)</label>
+          <input type="number" id="mProdPre" value="${preVenta}" style="font-weight:800;border-color:#10b981">
+        </div>
+        <div>
+          <label style="font-size:.78rem;color:#065f46">Stock Disponible</label>
+          <input type="number" id="mProdStock" value="${stockAct}" style="font-weight:800">
+        </div>
+      </div>
+
+      <div id="mProdMargenBox" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:.8rem;color:#065f46;display:flex;justify-content:space-between;align-items:center">
+        <span>💰 Ganancia estimada/unid:</span>
+        <strong>${gs(ganancia)} (${margenPct}%)</strong>
+      </div>
+
+      <div class="fg" style="margin-bottom:14px">
+        <label style="font-size:.78rem;color:#44403c">Notas / Descripción interna (opcional)</label>
+        <input type="text" id="mProdNota" value="${(h.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Proveedor, presentación, uso recomendado...">
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:space-between">
+        <button type="button" id="mProdDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" id="mProdCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+          <button type="button" id="mProdSave" class="bm" style="background:#065f46;padding:9px 16px;font-weight:700">💾 Guardar Cambios</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+
+  // Recalcular margen en vivo al editar costos o precio de venta
+  const recalcMargen = () => {
+    const cu = parseFloat($('mProdCostoUlt').value) || 0;
+    const cp = parseFloat($('mProdCostoProm').value) || 0;
+    const pv = parseFloat($('mProdPre').value) || 0;
+    const base = cp > 0 ? cp : cu;
+    const gan = pv - base;
+    const pct = pv > 0 && base > 0 ? Math.round((gan / pv) * 100) : 0;
+    $('mProdMargenBox').innerHTML = `<span>💰 Ganancia estimada/unid:</span><strong style="color:${gan < 0 ? '#dc2626' : '#065f46'}">${gs(gan)} (${pct}%)</strong>`;
+  };
+  ['mProdCostoUlt', 'mProdCostoProm', 'mProdPre'].forEach(id => $(id).oninput = recalcMargen);
+
+  $('mProdClose').onclick = cerrar;
+  $('mProdCancel').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+
+  $('mProdDel').onclick = async () => {
+    if (!confirm(`¿Eliminar el producto "${h.nom}" del catálogo?`)) return;
+    cfg.hers.splice(idx, 1);
+    renderCfgLists();
+    cerrar();
+    if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+  };
+
+  $('mProdSave').onclick = async () => {
+    const nomNuevo = $('mProdNom').value.trim();
+    if (!nomNuevo) { alert('El nombre del producto no puede quedar vacío.'); return; }
+
+    cfg.hers[idx] = {
+      ...cfg.hers[idx],
+      nom: nomNuevo,
+      catId: $('mProdCat').value || '',
+      costoUlt: Math.round(parseFloat($('mProdCostoUlt').value) || 0),
+      costoProm: Math.round(parseFloat($('mProdCostoProm').value) || 0),
+      pre: Math.round(parseFloat($('mProdPre').value) || 0),
+      stock: parseFloat($('mProdStock').value) || 0,
+      nota: $('mProdNota').value.trim()
+    };
+
+    renderCfgLists();
+    cerrar();
+    if (uid) {
+      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+    }
+  };
+}
+
 
 function renderCfgLists() {
   asegurarCatsCfg();
@@ -2151,68 +2280,40 @@ function renderCfgLists() {
   const idsPermitidosHer = catFiltroHerVal ? obtenerDescendientesCat(catFiltroHerVal, cfg.cats) : null;
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
-  const esMovil = window.innerWidth <= 640;
-
-  if (!esMovil) {
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:grid;grid-template-columns:1.35fr 1fr .8fr .8fr .85fr .6fr auto;gap:5px;font-size:.71rem;font-weight:700;color:#065f46;padding:4px 6px;background:#ecfdf5;border-radius:6px;margin-bottom:6px;align-items:center';
-    hdr.innerHTML = `<span>Producto</span><span>Clasificación</span><span>Últ. Costo</span><span>Costo Prom.</span><span>P. Venta</span><span>Stock</span><span style="width:26px"></span>`;
-    hl.appendChild(hdr);
-  }
 
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
     if (idsPermitidosHer && !idsPermitidosHer.includes(h.catId || '')) return;
 
     const stockActual = parseFloat(h.stock) || 0;
-    const costoUlt = Math.round(parseFloat(h.costoUlt) || 0);
-    const costoProm = Math.round(parseFloat(h.costoProm) || 0);
+    const rutaCat = obtenerRutaCat(h.catId, cfg.cats);
     const colorStock = stockActual <= 2 ? '#dc2626' : '#065f46';
+    const bgStock = stockActual <= 2 ? '#fee2e2' : '#dcfce7';
 
     const r = document.createElement('div');
-    if (esMovil) {
-      r.style.cssText = 'background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:8px;margin-bottom:8px';
-      r.innerHTML = `
-        <div class="lrow" style="margin-bottom:5px">
-          <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px 8px;font-size:.83rem;font-weight:700;background:#fff;flex:1">
-          <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 9px">✕</button>
+    r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:.15s';
+    r.onmouseenter = () => { r.style.background = '#f0fdf4'; r.style.borderColor = '#10b981'; };
+    r.onmouseleave = () => { r.style.background = '#fff'; r.style.borderColor = '#e7e5e4'; r.style.borderLeftColor = '#065f46'; };
+
+    r.innerHTML = `
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.86rem;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.nom}</div>
+        <div style="font-size:.74rem;color:#57534e;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span style="color:#065f46;font-weight:700">${gs(h.pre || 0)}</span>
+          <span style="background:${bgStock};color:${colorStock};padding:1px 7px;border-radius:99px;font-weight:700">Stock: ${stockActual}</span>
+          ${rutaCat ? `<span style="color:#0369a1;font-weight:600">🏷️ ${rutaCat}</span>` : ''}
         </div>
-        <div style="margin-bottom:6px">
-          <select data-hi="${i}" data-hk="catId" style="padding:5px 8px;font-size:.78rem;background:#fff;border:1px solid #d6d3d1">
-            ${generarOpcionesCatsHtml('hers', h.catId || '', false, 'Sin clasificación')}
-          </select>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr .75fr;gap:5px">
-          <div><label style="font-size:.67rem;color:#57534e;margin-bottom:2px">Últ. Costo</label><input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:5px;font-size:.78rem;background:#fff;color:#57534e"></div>
-          <div><label style="font-size:.67rem;color:#0369a1;margin-bottom:2px">Costo Prom.</label><input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:5px;font-size:.78rem;background:#fff;color:#0369a1;font-weight:600"></div>
-          <div><label style="font-size:.67rem;color:#065f46;margin-bottom:2px">P. Venta</label><input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700"></div>
-          <div><label style="font-size:.67rem;color:${colorStock};margin-bottom:2px">Stock</label><input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:5px;font-size:.78rem;background:#fff;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'}"></div>
-        </div>`;
-    } else {
-      r.style.cssText = 'display:grid;grid-template-columns:1.35fr 1fr .8fr .8fr .85fr .6fr auto;gap:5px;margin-bottom:5px;align-items:center';
-      r.innerHTML = `
-        <input type="text" value="${h.nom.replace(/"/g, '&quot;')}" data-hi="${i}" data-hk="nom" style="padding:6px;font-size:.79rem;min-width:0">
-        <select data-hi="${i}" data-hk="catId" style="padding:6px;font-size:.76rem;min-width:0;background:#fff">${generarOpcionesCatsHtml('hers', h.catId || '', false, 'Sin clasif.')}</select>
-        <input type="number" value="${costoUlt}" data-hi="${i}" data-hk="costoUlt" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#57534e;min-width:0">
-        <input type="number" value="${costoProm}" data-hi="${i}" data-hk="costoProm" style="padding:6px;font-size:.78rem;background:#fafaf9;color:#0369a1;font-weight:600;min-width:0">
-        <input type="number" value="${h.pre || 0}" data-hi="${i}" data-hk="pre" style="padding:6px;font-size:.79rem;font-weight:700;min-width:0">
-        <input type="number" value="${stockActual}" data-hi="${i}" data-hk="stock" style="padding:6px;font-size:.79rem;font-weight:700;color:${colorStock};border-color:${stockActual <= 2 ? '#fca5a5' : '#a7f3d0'};min-width:0">
-        <button type="button" class="bm bdel" data-dh="${i}" style="padding:6px 8px">✕</button>`;
-    }
+      </div>
+      <span style="font-size:.78rem;color:#047857;font-weight:700;white-space:nowrap">✏️ Editar ›</span>
+    `;
+
+    r.onclick = () => abrirModalProducto(i);
     hl.appendChild(r);
   });
 
-  hl.querySelectorAll('[data-hi]').forEach(el => {
-    const handler = e => {
-      const i = +e.target.dataset.hi, k = e.target.dataset.hk;
-      cfg.hers[i][k] = (k === 'nom' || k === 'catId') ? e.target.value : (parseFloat(e.target.value) || 0);
-    };
-    el.oninput = handler;
-    el.onchange = handler;
-  });
-  hl.querySelectorAll('[data-dh]').forEach(b => b.onclick = () => { cfg.hers.splice(+b.dataset.dh, 1); renderCfgLists(); });
   prepararTabsCatalogoAdmin();
 }
+
 
 
 $('bMenu').onclick = e => { e.stopPropagation(); $('navMenu').classList.toggle('hd'); };
