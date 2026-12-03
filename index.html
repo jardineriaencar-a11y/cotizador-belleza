@@ -3042,6 +3042,8 @@ function actualizarTabsCatalogoPublico() {
   const wrapH = $('resPubHMapWrap');
   const bS = $('tabPubServs');
   const bH = $('tabPubHers');
+  const selS = $('resPubFiltroCatS');
+  const selH = $('resPubFiltroCatH');
   if (!contS || !bS) return;
 
   const cantS = Object.values(resPubSelServs).reduce((a, b) => a + b, 0);
@@ -3054,6 +3056,8 @@ function actualizarTabsCatalogoPublico() {
     contS.style.display = 'flex';
     contS.style.flexDirection = 'column';
     contS.style.gap = '8px';
+    if (selS) selS.style.display = 'block';
+    if (selH) selH.style.display = 'none';
     if (wrapH) wrapH.style.display = 'none';
 
     bS.style.background = '#065f46';
@@ -3066,6 +3070,8 @@ function actualizarTabsCatalogoPublico() {
     }
   } else {
     contS.style.display = 'none';
+    if (selS) selS.style.display = 'none';
+    if (selH) selH.style.display = 'block';
     if (wrapH) {
       wrapH.style.display = 'block';
       $('resPubHers').style.display = 'flex';
