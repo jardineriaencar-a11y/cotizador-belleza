@@ -629,12 +629,20 @@
         <div style="font-size:.78rem;color:#57534e;margin-bottom:10px">
           Tus datos se sincronizan automáticamente en la nube con tu cuenta de Google. Además, puedes descargar una planilla para Excel o una copia completa de seguridad:
         </div>
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
           <button type="button" class="btn" style="background:#15803d;color:#fff;margin:0;padding:10px 8px;font-size:.82rem" onclick="exportarExcelCSV()">📊 Exportar a Excel (.csv)</button>
           <button type="button" class="btn" style="background:#0369a1;color:#fff;margin:0;padding:10px 8px;font-size:.82rem" onclick="descargarBackupJSON()">💾 Copia Seguridad (.json)</button>
         </div>
+
         <label style="display:block;text-align:center;background:#f5f5f4;border:1px dashed #a8a29e;color:#44403c;padding:8px;border-radius:8px;font-size:.8rem;cursor:pointer;margin:0">
           📤 Restaurar desde archivo (.json)
+
+      <div class="card" style="margin-top:12px;border-color:#10b981;background:#f0fdf4">
+        <h3>📘 Guía y Manual de Uso</h3>
+        <p style="font-size:.78rem;color:#57534e;margin-bottom:10px">Descarga el manual operativo paso a paso en formato PDF con todas las instrucciones de uso del sistema.</p>
+        <button type="button" class="btn" id="bDescargarManualPdf" style="background:#065f46;color:#fff;width:100%;margin:0;padding:11px;font-size:.86rem" onclick="descargarManualUsuarioPDF()">📥 Descargar Manual de Usuario (.pdf)</button>
+      </div>
 
 
 
@@ -919,6 +927,103 @@ window.exportarExcelCSV = function() {
   a.click();
   URL.revokeObjectURL(url);
 };
+
+window.descargarManualUsuarioPDF = async function() {
+  const btn = $('bDescargarManualPdf');
+  const txtPrev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Generando Manual PDF...'; }
+
+  let wrap = null;
+  try {
+    if (!window.html2pdf) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://' + 'cdnjs.cloudflare' + '.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+    }
+
+    const nombreCentro = (cfg && cfg.tallNom) ? cfg.tallNom : 'Cotizador Belleza & Bienestar';
+
+    wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:0;top:0;width:720px;background:#fff;z-index:-9999;opacity:0.01;pointer-events:none';
+    wrap.innerHTML = `
+      <div id="manualPdfCard" style="padding:28px 32px;font-family:'Segoe UI',sans-serif;color:#292524;background:#fff;line-height:1.5;font-size:12.5px">
+        <div style="border-bottom:3px solid #065f46;padding-bottom:12px;margin-bottom:16px">
+          <div style="font-size:11px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.6px">${nombreCentro}</div>
+          <h1 style="color:#065f46;margin:4px 0;font-size:21px">🌿 Manual de Uso — Cotizador Belleza &amp; Bienestar</h1>
+          <div style="font-size:11.5px;color:#78716c">Guía operativa paso a paso para gestión de presupuestos, reservas online, agenda e inventario</div>
+        </div>
+
+        <div style="background:#f0fdf4;border-left:4px solid #065f46;padding:10px 12px;border-radius:6px;margin-bottom:14px">
+          <strong>1. Primer Acceso e Instalación en el Teléfono (App PWA)</strong><br>
+          • Abre el enlace en Google Chrome y pulsa <strong>Continuar con Google</strong> con tu correo Gmail habilitado.<br>
+          • Toca el botón dorado <strong>Instalar App</strong> en el banner superior (o menú <em>⋮ → Instalar aplicación</em>). En iPhone: toca <em>Compartir → Agregar a inicio</em>.
+        </div>
+
+        <div style="margin-bottom:13px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">2. Configuración Inicial y Agenda Online (⚙️ Configuración)</h3>
+          • <strong>Datos y Logo:</strong> Carga el nombre comercial, teléfono y logo que aparecerán en tus presupuestos PDF y catálogo público.<br>
+          • <strong>Tarifas y Horarios:</strong> Define el viático base a domicilio, días futuros disponibles, hora de apertura/cierre y los días abiertos.<br>
+          • <strong>Enlace Público:</strong> Usa <strong>📋 Copiar</strong> o <strong>💬 WhatsApp</strong> para compartir tu catálogo de reservas online con tus clientes.
+        </div>
+
+        <div style="margin-bottom:13px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">3. Catálogo de Servicios, Productos e Inventario (💆 Catálogo)</h3>
+          • <strong>Clasificaciones Ilimitadas:</strong> Abre <em>Gestionar Clasificaciones y Subclasificaciones</em> para crear categorías y subcategorías sin límite de niveles.<br>
+          • <strong>Fichas Detalladas con Foto:</strong> Toca cualquier servicio o producto para abrir su ficha individual, subir una foto (se optimiza automáticamente), asignar categoría, precios, duración, stock y notas internas.
+        </div>
+
+        <div style="margin-bottom:13px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">4. Emisión de Presupuestos (✨ Nuevo Presupuesto)</h3>
+          • Completa nombre del cliente, WhatsApp, dirección y elige la <strong>Fecha del Turno</strong>: el sistema calculará automáticamente los bloques horarios libres.<br>
+          • Agrega servicios y productos desde el buscador desplegable, aplica descuentos o viáticos si corresponde y pulsa <strong>💾 Guardar</strong>. El horario quedará bloqueado y agendado en tu Google Calendar.
+        </div>
+
+        <div style="margin-bottom:13px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">5. Solicitudes Web y Agenda Google Calendar (📅 / 🗓️)</h3>
+          • <strong>Solicitudes Web:</strong> Recibe alertas de nuevas reservas online. Puedes confirmar por WhatsApp (agendando en Google Calendar), cargar al cotizador para emitir presupuesto o cancelar liberando el horario.<br>
+          • <strong>Agenda de Turnos:</strong> Alterna entre vista de <strong>Día, Semana o Mes</strong> y pulsa <strong>🔄 Sincronizar Google</strong> para visualizar todos tus turnos y eventos personales en un solo calendario.
+        </div>
+
+        <div style="margin-bottom:13px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">6. Historial, Cobros y Ficha de Preparación (📋 / 🧴)</h3>
+          • <strong>Marcar Pagado:</strong> Registra el ingreso financiero y <strong>descuenta automáticamente del stock</strong> los productos incluidos (si anulas o quitas el pago, el stock se devuelve).<br>
+          • <strong>PDF y WhatsApp:</strong> Descarga o comparte presupuestos profesionales con cálculo de IVA (10%).<br>
+          • <strong>Ficha de Preparación:</strong> Genera la hoja de trabajo sin precios para preparar cabina e insumos o enviarla por WhatsApp al equipo.
+        </div>
+
+        <div style="margin-bottom:10px">
+          <h3 style="color:#065f46;font-size:14px;margin:0 0 4px 0;border-bottom:1px solid #d6d3d1;padding-bottom:3px">7. Compras Multi-Ítems, Costo Promedio y Respaldos (🛒 / 📊)</h3>
+          • <strong>Compras e Insumos:</strong> Registra facturas con múltiples productos en una sola carga; el sistema suma el stock y recalcula el <strong>Último Costo</strong> y el <strong>Costo Promedio Ponderado</strong>.<br>
+          • <strong>Estado de Resultado y Respaldos:</strong> Controla ingresos pagados, gastos y utilidad neta, y exporta tus datos a <strong>Excel (.csv)</strong> o <strong>Copia de Seguridad (.json)</strong> desde Configuración.
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+
+    const opt = {
+      margin: 8,
+      filename: 'Manual_Usuario_Cotizador_Belleza_Bienestar.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    const pdfBlob = await html2pdf().set(opt).from(wrap.querySelector('#manualPdfCard')).outputPdf('blob');
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Manual_Usuario_Cotizador_Belleza_Bienestar.pdf';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert('No se pudo generar el manual en PDF: ' + e.message);
+  } finally {
+    if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    if (btn) { btn.disabled = false; btn.textContent = txtPrev || '📥 Descargar Manual de Usuario (.pdf)'; }
+  }
+};
+
 
 window.descargarBackupJSON = function() {
   const backup = {
