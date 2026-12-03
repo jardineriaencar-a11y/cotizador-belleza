@@ -270,10 +270,22 @@
 
   <div id="vApp" class="hd">
     <div class="ub"><span>👤 <strong id="uNom"></strong></span><button type="button" id="bOut">Salir</button></div>
-    <div class="top">
+    <div class="top" style="position:relative">
       <div style="width:36px"></div>
       <h1 id="appTitle">🌿 Cotizador Belleza & Bienestar</h1>
-      <button type="button" class="mbtn np" id="bMenu">☰</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0" class="np">
+        <button type="button" class="mbtn" id="bNotif" title="Notificaciones" style="position:relative;padding:7px 10px">
+          🔔<span id="notifBadge" class="hd" style="position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;font-size:.66rem;font-weight:800;padding:1px 5px;border-radius:99px;border:1.5px solid #fff">0</span>
+        </button>
+        <button type="button" class="mbtn" id="bMenu">☰</button>
+      </div>
+      <div id="notifPanel" class="hd np" style="position:absolute;top:46px;right:0;width:300px;max-width:92vw;background:#fff;border:1.5px solid #10b981;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);z-index:1005;padding:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:6px;margin-bottom:8px">
+          <strong style="font-size:.84rem;color:#065f46">🔔 Notificaciones</strong>
+          <button type="button" id="bNotifClose" style="background:none;border:none;color:#78716c;font-weight:700;cursor:pointer">✕</button>
+        </div>
+        <div id="notifLst" style="max-height:260px;overflow-y:auto;font-size:.79rem"></div>
+      </div>
     </div>
 
     <p class="sub" id="secSub">Presupuesto de Servicios y Bienestar</p>
@@ -292,6 +304,7 @@
     </div>
 
     <div class="nav hd np" id="navMenu">
+            <button type="button" data-sec="secDash">📊 Inicio / Dashboard</button>
       <button type="button" data-sec="secCot">✨ Nuevo Presupuesto</button>
       <button type="button" data-sec="secRes">📅 Solicitudes Web (<span id="resCnt">0</span>)</button>
       <button type="button" data-sec="secAge">🗓️ Agenda de Turnos</button>
@@ -304,8 +317,57 @@
       <button type="button" data-sec="secAdm" id="btnNavAdm" class="hd" style="background:#ecfdf5;color:#065f46;font-weight:700">👑 Gestión de Clientes</button>
     </div>
 
+    <!-- 0. DASHBOARD / INICIO -->
+    <div id="secDash">
+      <div class="card" style="background:linear-gradient(135deg,#ecfdf5,#f0fdf4);border-color:#10b981">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+          <div>
+            <h3 style="margin:0;color:#065f46;font-size:1rem">📊 Panel Principal</h3>
+            <div id="dashFechaHoy" style="font-size:.76rem;color:#047857;font-weight:600"></div>
+          </div>
+          <button type="button" class="bm" style="background:#065f46;padding:8px 13px;font-size:.82rem" onclick="navegarA('secCot','Nuevo Presupuesto')">✨ + Nuevo Presupuesto</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px">
+          <div style="background:#fff;border:1px solid #a7f3d0;border-radius:10px;padding:10px;cursor:pointer" onclick="navegarA('secAge','Agenda de Turnos')">
+            <div style="font-size:.73rem;color:#57534e;font-weight:600">🗓️ Turnos de Hoy</div>
+            <div id="dashTurnosHoy" style="font-size:1.35rem;font-weight:800;color:#065f46;margin-top:2px">0</div>
+          </div>
+          <div style="background:#fff;border:1px solid #fcd34d;border-radius:10px;padding:10px;cursor:pointer" onclick="navegarA('secRes','Solicitudes Web')">
+            <div style="font-size:.73rem;color:#57534e;font-weight:600">📅 Solicitudes Web</div>
+            <div id="dashSolPend" style="font-size:1.35rem;font-weight:800;color:#d97706;margin-top:2px">0</div>
+          </div>
+          <div style="background:#fff;border:1px solid #a7f3d0;border-radius:10px;padding:10px;cursor:pointer" onclick="navegarA('secEst','Estado de Resultado')">
+            <div style="font-size:.73rem;color:#57534e;font-weight:600">💰 Cobrado (Mes)</div>
+            <div id="dashIngMes" style="font-size:1.05rem;font-weight:800;color:#16a34a;margin-top:4px">Gs. 0</div>
+          </div>
+          <div style="background:#fff;border:1px solid #fca5a5;border-radius:10px;padding:10px;cursor:pointer" onclick="navegarA('secCat','Catálogo de Servicios')">
+            <div style="font-size:.73rem;color:#57534e;font-weight:600">⚠️ Stock Bajo (≤2)</div>
+            <div id="dashStockBajo" style="font-size:1.35rem;font-weight:800;color:#dc2626;margin-top:2px">0</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+          <button type="button" class="bm" style="background:#047857;padding:8px 6px;font-size:.78rem" onclick="navegarA('secAge','Agenda de Turnos')">🗓️ Ver Agenda</button>
+          <button type="button" class="bm" style="background:#0369a1;padding:8px 6px;font-size:.78rem" onclick="navegarA('secHis','Historial')">📋 Historial</button>
+          <button type="button" class="bm" style="background:#57534e;padding:8px 6px;font-size:.78rem" onclick="navegarA('secCom','Compras e Insumos')">🛒 Compras</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:8px">⏰ Próximos Turnos Confirmados</h3>
+        <div id="dashProxTurnos"></div>
+      </div>
+
+      <div class="card" id="dashCardStock" style="display:none;border-color:#fca5a5;background:#fef2f2">
+        <h3 style="color:#991b1b;margin-bottom:6px">🧴 Productos con Stock Bajo o Agotado</h3>
+        <div id="dashStockLst" style="font-size:.8rem"></div>
+      </div>
+    </div>
+
+
     <!-- 1. COTIZADOR -->
-    <div id="secCot" class="cot-grid-pc">
+    <div id="secCot" class="cot-grid-pc hd">
       <div class="cot-col-izq">
         <div class="box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -881,11 +943,13 @@ function iniciarDatos() {
     if (doc.exists) cfg = Object.assign(cfg, doc.data());
     else db.collection('users').doc(uid).collection('settings').doc('general').set(cfg);
     aplicarCfgUI();
+    if (typeof renderDashboard === 'function') renderDashboard();
   });
   db.collection('users').doc(uid).collection('cotizaciones').orderBy('ts', 'desc').onSnapshot(snap => {
     cots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     cots.sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0) || (b.ts || 0) - (a.ts || 0));
     renderHist(); renderOrdenes(); renderAgenda(); updEst(); cargarContadores();
+    if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof sincronizarBloquesPublicos === 'function') sincronizarBloquesPublicos();
   });
   db.collection('users').doc(uid).collection('compras').orderBy('ts', 'desc').onSnapshot(snap => {
@@ -2607,11 +2671,114 @@ $('bMenu').onclick = e => { e.stopPropagation(); $('navMenu').classList.toggle('
 document.addEventListener('click', e => {
   if ($('navMenu') && !$('navMenu').classList.contains('hd') && !$('navMenu').contains(e.target)) $('navMenu').classList.add('hd');
 });
+
+window.navegarA = function(secId, tituloSub = '') {
+  ['secDash','secCot','secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
+  $(secId)?.classList.remove('hd');
+  $('navMenu')?.classList.add('hd');
+  $('notifPanel')?.classList.add('hd');
+  if ($('secSub') && tituloSub) $('secSub').textContent = tituloSub;
+  if (secId === 'secDash' && typeof renderDashboard === 'function') renderDashboard();
+  if (secId === 'secAge' && typeof renderAgenda === 'function') renderAgenda();
+};
+
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
-  ['secCot','secHis','secCom', 'secOrd', 'secCat', 'secEst', 'secCfg', 'secAdm', 'secRes', 'secAge'].forEach(s => $(s)?.classList.add('hd'));  $(b.dataset.sec)?.classList.remove('hd');
-  $('navMenu').classList.add('hd');
-  $('secSub').textContent = b.textContent.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '');
+  navegarA(b.dataset.sec, b.textContent.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, ''));
 });
+
+if ($('bNotif')) {
+  $('bNotif').onclick = e => {
+    e.stopPropagation();
+    $('navMenu')?.classList.add('hd');
+    $('notifPanel')?.classList.toggle('hd');
+  };
+}
+if ($('bNotifClose')) $('bNotifClose').onclick = () => $('notifPanel')?.classList.add('hd');
+document.addEventListener('click', e => {
+  if ($('notifPanel') && !$('notifPanel').classList.contains('hd') && !$('notifPanel').contains(e.target) && e.target !== $('bNotif')) {
+    $('notifPanel').classList.add('hd');
+  }
+});
+
+function renderDashboard() {
+  const hoy = new Date();
+  const hoyIso = aIsoLocal(hoy);
+  const mesActualPrefix = hoyIso.slice(0, 7); // YYYY-MM
+
+  if ($('dashFechaHoy')) {
+    $('dashFechaHoy').textContent = hoy.toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  // 1. Eventos confirmados de hoy y próximos
+  const eventos = typeof obtenerTodosEventosAgenda === 'function' ? obtenerTodosEventosAgenda() : new Array();
+  const turnosHoy = eventos.filter(e => e.fecIso === hoyIso);
+  const proximos = eventos.filter(e => e.fecIso >= hoyIso).slice(0, 5);
+
+  if ($('dashTurnosHoy')) $('dashTurnosHoy').textContent = turnosHoy.length;
+
+  const bxProx = $('dashProxTurnos');
+  if (bxProx) {
+    bxProx.innerHTML = proximos.length
+      ? proximos.map(ev => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:#f8fafc;border-left:4px solid ${ev.colorPunto};border-radius:8px;margin-bottom:6px;font-size:.8rem">
+            <div>
+              <strong>${ev.fecIso === hoyIso ? '⭐ HOY' : ev.fecFmt} • ${ev.hora}</strong><br>
+              <span style="color:#44403c">👤 ${ev.cli} — ${ev.detalle}</span>
+            </div>
+            <span style="font-size:.7rem;font-weight:700;background:${ev.estadoBg};color:${ev.estadoCol};padding:2px 6px;border-radius:6px">${ev.estadoTxt}</span>
+          </div>`).join('')
+      : '<div style="font-size:.8rem;color:#78716c">No hay turnos confirmados próximos.</div>';
+  }
+
+  // 2. Solicitudes web pendientes + actualizar campanita
+  const pendientes = (reservasOwner || new Array()).filter(r => !r.estado || r.estado === 'pendiente');
+  if ($('dashSolPend')) $('dashSolPend').textContent = pendientes.length;
+
+  const badge = $('notifBadge');
+  const notifLst = $('notifLst');
+  if (badge) {
+    if (pendientes.length > 0) {
+      badge.textContent = pendientes.length;
+      badge.classList.remove('hd');
+    } else {
+      badge.classList.add('hd');
+    }
+  }
+  if (notifLst) {
+    notifLst.innerHTML = pendientes.length
+      ? pendientes.map(r => `
+          <div style="padding:7px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;margin-bottom:6px;cursor:pointer" onclick="navegarA('secRes','Solicitudes Web')">
+            <div style="font-weight:700;color:#92400e">📅 Nueva reserva: ${r.cli || 'Cliente'}</div>
+            <div style="color:#57534e;font-size:.75rem">${r.fec || ''} • ${r.hora || ''} (${gs(r.total || 0)})</div>
+          </div>`).join('')
+      : '<div style="color:#78716c;padding:8px 0;text-align:center">✅ Sin notificaciones pendientes</div>';
+  }
+
+  // 3. Ingresos cobrados del mes actual
+  let ingMes = 0;
+  (cots || new Array()).filter(c => !c.anulado && c.pagado).forEach(c => {
+    const fIso = c.fecTurnoIso || (c.ts ? aIsoLocal(new Date(c.ts)) : '');
+    if (fIso.startsWith(mesActualPrefix)) {
+      ingMes += Number((c.tot || '0').replace(/\D/g, '')) || 0;
+    }
+  });
+  if ($('dashIngMes')) $('dashIngMes').textContent = gs(ingMes);
+
+  // 4. Productos con stock bajo (<= 2)
+  const bajos = (cfg.hers || new Array()).filter(h => (parseFloat(h.stock) || 0) <= 2);
+  if ($('dashStockBajo')) $('dashStockBajo').textContent = bajos.length;
+
+  const cardSt = $('dashCardStock');
+  const lstSt = $('dashStockLst');
+  if (cardSt && lstSt) {
+    if (bajos.length) {
+      cardSt.style.display = 'block';
+      lstSt.innerHTML = bajos.map(h => `<div style="padding:3px 0;color:#7f1d1d">• <strong>${h.nom}</strong> — Stock actual: <strong>${parseFloat(h.stock) || 0}</strong></div>`).join('');
+    } else {
+      cardSt.style.display = 'none';
+    }
+  }
+}
 
 $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHers(); };
 ['compVal', 'fle', 'mar'].forEach(id => { if ($(id)) $(id).oninput = calc; });
@@ -3503,15 +3670,14 @@ async function enviarSolicitudReservaPublica(ownerUid) {
 
     await db.collection('users').doc(ownerUid).collection('reservas').add(reservaDoc);
 
-            const rngNuevo = extraerRangoMinutos(horaSel);
-        if (rngNuevo && fecIso) {
-          const prevBloques = Array.isArray(resPubCfg.bloquesOcupados) ? resPubCfg.bloquesOcupados : [];
-          const nuevosBloques = [...prevBloques, { fecIso, ini: rngNuevo.ini, fin: rngNuevo.fin }];
-          resPubCfg.bloquesOcupados = nuevosBloques;
-          await db.collection('users').doc(ownerUid).collection('settings').doc('general').set({ bloquesOcupados: nuevosBloques }, { merge: true }).catch(() => {});
-          actualizarHorariosPublicos();
-        }
-
+    const rngNuevo = extraerRangoMinutos(hora);
+    if (rngNuevo && fec) {
+      const prevBloques = Array.isArray(resPubCfg.bloquesOcupados) ? resPubCfg.bloquesOcupados : new Array();
+      const nuevosBloques = prevBloques.concat([{ fecIso: fec, ini: rngNuevo.ini, fin: rngNuevo.fin }]);
+      resPubCfg.bloquesOcupados = nuevosBloques;
+      await db.collection('users').doc(ownerUid).collection('settings').doc('general').set({ bloquesOcupados: nuevosBloques }, { merge: true }).catch(() => {});
+      actualizarHorariosPublicos();
+    }
 
 
     let msg = `🌿 *SOLICITUD DE RESERVA — ${(resPubCfg.tallNom || 'CENTRO DE BIENESTAR').toUpperCase()}*\n`;
@@ -3608,6 +3774,7 @@ function cargarReservasOwner() {
       if ($('resCnt')) $('resCnt').textContent = reservasOwner.filter(r => !r.estado || r.estado === 'pendiente' || r.estado === 'confirmada').length;
       renderReservasOwner();
       if (typeof renderAgenda === 'function') renderAgenda();
+      if (typeof renderDashboard === 'function') renderDashboard();
     }, e => {
       console.error('Error escuchando reservas:', e);
     });
@@ -3811,8 +3978,7 @@ function obtenerTodosEventosAgenda() {
 
   (reservasOwner || []).forEach(r => {
     const est = r.estado || 'pendiente';
-    if (est === 'cancelada' || est === 'convertida' || !r.fecIso) return;
-    const detServs = (r.servs || []).map(s => `${s.cant}× ${s.nom}`);
+    if (est !== 'confirmada' || !r.fecIso) return;    const detServs = (r.servs || []).map(s => `${s.cant}× ${s.nom}`);
     const detHers = (r.hers || []).map(h => `${h.cant}× ${h.nom}`);
     eventos.push({
       origen: 'reserva',
