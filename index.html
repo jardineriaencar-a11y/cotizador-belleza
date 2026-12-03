@@ -1991,7 +1991,7 @@ function generarOpcionesCatsHtml(tipo, selectedId = '', incluirTodos = false, te
   asegurarCatsCfg();
   const delTipo = cfg.cats.filter(c => c.tipo === tipo);
   let html = incluirTodos
-    ? `<option value="">📂 Todas las clasificaciones</option>`
+    ? `<option value="">📂 Todas las clasificaciones</option><option value="__SIN__" ${selectedId === '__SIN__' ? 'selected' : ''}>🏷️ Sin clasificación</option>`
     : `<option value="">🏷️ ${textoVacio}</option>`;
 
   const recorrer = (parentId, nivel) => {
@@ -2409,13 +2409,14 @@ function renderCfgLists() {
   const catFiltroMatVal = selFiltroMat ? selFiltroMat.value : '';
   if (selFiltroMat) selFiltroMat.innerHTML = generarOpcionesCatsHtml('servs', catFiltroMatVal, true);
 
-  const idsPermitidosMat = catFiltroMatVal ? obtenerDescendientesCat(catFiltroMatVal, cfg.cats) : null;
+const idsPermitidosMat = (catFiltroMatVal && catFiltroMatVal !== '__SIN__') ? obtenerDescendientesCat(catFiltroMatVal, cfg.cats) : null;
   const fMat = ($('busqMat')?.value || '').trim().toLowerCase();
   const ml = $('cfgMatLst'); ml.innerHTML = '';
 
   cfg.mats.forEach((m, i) => {
     if (fMat && !m.nom.toLowerCase().includes(fMat)) return;
-    if (idsPermitidosMat && !idsPermitidosMat.includes(m.catId || '')) return;
+if (catFiltroMatVal === '__SIN__' && (m.catId || '')) return;
+if (idsPermitidosMat && !idsPermitidosMat.includes(m.catId || '')) return;
 
     const durMin = parseInt(m.anc, 10) || 60;
     const rutaCat = obtenerRutaCat(m.catId, cfg.cats);
@@ -2456,13 +2457,14 @@ function renderCfgLists() {
   const catFiltroHerVal = selFiltroHer ? selFiltroHer.value : '';
   if (selFiltroHer) selFiltroHer.innerHTML = generarOpcionesCatsHtml('hers', catFiltroHerVal, true);
 
-  const idsPermitidosHer = catFiltroHerVal ? obtenerDescendientesCat(catFiltroHerVal, cfg.cats) : null;
+const idsPermitidosHer = (catFiltroHerVal && catFiltroHerVal !== '__SIN__') ? obtenerDescendientesCat(catFiltroHerVal, cfg.cats) : null;
   const fHer = ($('busqHer')?.value || '').trim().toLowerCase();
   const hl = $('cfgHerLst'); hl.innerHTML = '';
 
   cfg.hers.forEach((h, i) => {
     if (fHer && !h.nom.toLowerCase().includes(fHer)) return;
-    if (idsPermitidosHer && !idsPermitidosHer.includes(h.catId || '')) return;
+if (catFiltroHerVal === '__SIN__' && (h.catId || '')) return;
+if (idsPermitidosHer && !idsPermitidosHer.includes(h.catId || '')) return;
 
     const stockActual = parseFloat(h.stock) || 0;
     const rutaCat = obtenerRutaCat(h.catId, cfg.cats);
