@@ -342,7 +342,7 @@
             <div id="dashIngMes" style="font-size:1.05rem;font-weight:800;color:#16a34a;margin-top:4px">Gs. 0</div>
           </div>
           <div style="background:#fff;border:1px solid #fca5a5;border-radius:10px;padding:10px;cursor:pointer" onclick="navegarA('secCat','Catálogo de Servicios')">
-            <div style="font-size:.73rem;color:#57534e;font-weight:600">⚠️ Stock Bajo (≤2)</div>
+            <div style="font-size:.73rem;color:#57534e;font-weight:600">⚠️ Stock Bajo</div>
             <div id="dashStockBajo" style="font-size:1.35rem;font-weight:800;color:#dc2626;margin-top:2px">0</div>
           </div>
         </div>
@@ -2418,6 +2418,7 @@ function abrirModalProducto(idx) {
   const costoProm = Math.round(parseFloat(h.costoProm) || 0);
   const preVenta = Math.round(parseFloat(h.pre) || 0);
   const stockAct = parseFloat(h.stock) || 0;
+  const stockMin = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
   const baseCosto = costoProm > 0 ? costoProm : costoUlt;
   const ganancia = preVenta - baseCosto;
   const margenPct = preVenta > 0 && baseCosto > 0 ? Math.round((ganancia / preVenta) * 100) : 0;
@@ -2464,14 +2465,18 @@ function abrirModalProducto(idx) {
         </div>
       </div>
 
-      <div class="row2" style="margin-bottom:10px">
+      <div style="display:grid;grid-template-columns:1.2fr .9fr .9fr;gap:8px;margin-bottom:10px">
         <div>
-          <label style="font-size:.78rem;color:#065f46">Precio de Venta (Gs.)</label>
+          <label style="font-size:.75rem;color:#065f46">Precio Venta (Gs.)</label>
           <input type="number" id="mProdPre" value="${preVenta}" style="font-weight:800;border-color:#10b981">
         </div>
         <div>
-          <label style="font-size:.78rem;color:#065f46">Stock Disponible</label>
+          <label style="font-size:.75rem;color:#065f46">Stock Actual</label>
           <input type="number" id="mProdStock" value="${stockAct}" style="font-weight:800">
+        </div>
+        <div>
+          <label style="font-size:.75rem;color:#b45309">Stock Mínimo</label>
+          <input type="number" id="mProdStockMin" value="${stockMin}" min="0" style="font-weight:700;border-color:#fcd34d;background:#fffbeb">
         </div>
       </div>
 
@@ -2532,6 +2537,7 @@ function abrirModalProducto(idx) {
     if (!confirm(`¿Eliminar el producto "${h.nom}" del catálogo?`)) return;
     cfg.hers.splice(idx, 1);
     renderCfgLists();
+    if (typeof renderDashboard === 'function') renderDashboard();
     cerrar();
     if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
   };
@@ -2549,10 +2555,12 @@ function abrirModalProducto(idx) {
       costoProm: Math.round(parseFloat($('mProdCostoProm').value) || 0),
       pre: Math.round(parseFloat($('mProdPre').value) || 0),
       stock: parseFloat($('mProdStock').value) || 0,
+      stockMin: parseFloat($('mProdStockMin').value) || 0,
       nota: $('mProdNota').value.trim()
     };
 
     renderCfgLists();
+    if (typeof renderDashboard === 'function') renderDashboard();
     cerrar();
     if (uid) {
       await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
@@ -2636,9 +2644,11 @@ if (catFiltroHerVal === '__SIN__' && (h.catId || '')) return;
 if (idsPermitidosHer && !idsPermitidosHer.includes(h.catId || '')) return;
 
     const stockActual = parseFloat(h.stock) || 0;
+    const stockMin = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
+    const esBajo = stockActual <= stockMin;
     const rutaCat = obtenerRutaCat(h.catId, cfg.cats);
-    const colorStock = stockActual <= 2 ? '#dc2626' : '#065f46';
-    const bgStock = stockActual <= 2 ? '#fee2e2' : '#dcfce7';
+    const colorStock = esBajo ? '#dc2626' : '#065f46';
+    const bgStock = esBajo ? '#fee2e2' : '#dcfce7';
 
     const r = document.createElement('div');
     r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:.15s';
@@ -2764,8 +2774,12 @@ function renderDashboard() {
   });
   if ($('dashIngMes')) $('dashIngMes').textContent = gs(ingMes);
 
-  // 4. Productos con stock bajo (<= 2)
-  const bajos = (cfg.hers || new Array()).filter(h => (parseFloat(h.stock) || 0) <= 2);
+    // 4. Productos con stock bajo según el mínimo configurado en cada producto
+  const bajos = (cfg.hers || new Array()).filter(h => {
+    const st = parseFloat(h.stock) || 0;
+    const min = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
+    return st <= min;
+  });
   if ($('dashStockBajo')) $('dashStockBajo').textContent = bajos.length;
 
   const cardSt = $('dashCardStock');
@@ -2773,11 +2787,16 @@ function renderDashboard() {
   if (cardSt && lstSt) {
     if (bajos.length) {
       cardSt.style.display = 'block';
-      lstSt.innerHTML = bajos.map(h => `<div style="padding:3px 0;color:#7f1d1d">• <strong>${h.nom}</strong> — Stock actual: <strong>${parseFloat(h.stock) || 0}</strong></div>`).join('');
+      lstSt.innerHTML = bajos.map(h => {
+        const st = parseFloat(h.stock) || 0;
+        const min = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
+        return `<div style="padding:3px 0;color:#7f1d1d">• <strong>${h.nom}</strong> — Stock actual: <strong>${st}</strong> <span style="color:#991b1b">(Mínimo: ${min})</span></div>`;
+      }).join('');
     } else {
       cardSt.style.display = 'none';
     }
   }
+
 }
 
 $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHers(); };
