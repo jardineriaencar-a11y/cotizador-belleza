@@ -1460,15 +1460,154 @@ function renderMods() {
   actualizarM2EnVivo();
 }
 
-if ($('bAddServSimple')) {
-  $('bAddServSimple').onclick = () => {
-    if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: [] }];
-    mods[0].pzas.push({ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 });
-    renderMods();
-    calc();
+function abrirBuscadorAvanzadoCatalogo(tipo) {
+  const esServ = tipo === 'servs';
+  let modal = $('modalBusqAvanzada');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalBusqAvanzada';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:540px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981;max-height:90vh;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:10px">
+        <h3 style="margin:0;color:#065f46;font-size:1.05rem">${esServ ? '💆 Seleccionar Servicio / Tratamiento' : '🧴 Seleccionar Producto / Insumo'}</h3>
+        <button type="button" id="mBusqClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-bottom:10px">
+        <input type="text" id="mBusqTxt" placeholder="🔍 Escribe para buscar..." style="padding:8px;font-size:.85rem;background:#fafaf9">
+        <select id="mBusqCat" style="padding:8px;font-size:.82rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46">
+          ${generarOpcionesCatsHtml(esServ ? 'servs' : 'hers', '', true)}
+        </select>
+      </div>
+
+      <div id="mBusqLst" style="flex:1;overflow-y:auto;padding-right:4px;min-height:220px;max-height:55vh"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e7e5e4;padding-top:10px;margin-top:10px;gap:8px">
+        <button type="button" id="mBusqManual" class="bm" style="background:#57534e;padding:8px 12px;font-size:.8rem">✍️ Agregar fila vacía manual</button>
+        <button type="button" id="mBusqDone" class="bm" style="background:#065f46;padding:8px 16px;font-size:.82rem">Listo</button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+
+  const pintarResultados = () => {
+    const q = ($('mBusqTxt')?.value || '').trim().toLowerCase();
+    const catVal = $('mBusqCat')?.value || '';
+    const idsPermitidos = (catVal && catVal !== '__SIN__') ? obtenerDescendientesCat(catVal, cfg.cats) : null;
+    const listaOrigen = esServ ? (cfg.mats || new Array()) : (cfg.hers || new Array());
+    const cont = $('mBusqLst');
+    if (!cont) return;
+
+    const filtrados = listaOrigen.map((it, idx) => ({ it, idx })).filter(({ it }) => {
+      if (q && !(it.nom || '').toLowerCase().includes(q)) return false;
+      if (catVal === '__SIN__' && (it.catId || '')) return false;
+      if (idsPermitidos && !idsPermitidos.includes(it.catId || '')) return false;
+      return true;
+    });
+
+    if (!filtrados.length) {
+      cont.innerHTML = '<div style="text-align:center;color:#78716c;padding:24px 10px;font-size:.84rem">No se encontraron ítems con ese filtro.</div>';
+      return;
+    }
+
+    cont.innerHTML = filtrados.map(({ it, idx }) => {
+      const rutaCat = obtenerRutaCat(it.catId, cfg.cats);
+      if (esServ) {
+        return `
+          <div data-additem="${idx}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;margin-bottom:7px;cursor:pointer;background:#fff;transition:.15s">
+            ${it.img ? `<img src="${it.img}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:.86rem;color:#1c1917">${it.nom}</div>
+              <div style="font-size:.75rem;color:#047857;margin-top:2px">⏱️ ${it.anc || 60} min • <strong>${gs(it.pre || 0)}</strong>${rutaCat ? ` • <span style="color:#0369a1">🏷️ ${rutaCat}</span>` : ''}</div>
+            </div>
+            <button type="button" class="bm" style="background:#065f46;padding:6px 11px;font-size:.78rem">+ Agregar</button>
+          </div>`;
+      } else {
+        const st = parseFloat(it.stock) || 0;
+        const stColor = st <= 2 ? '#dc2626' : '#065f46';
+        return `
+          <div data-additem="${idx}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1.5px solid #e7e5e4;border-left:4px solid #047857;border-radius:10px;margin-bottom:7px;cursor:pointer;background:#fff;transition:.15s">
+            ${it.img ? `<img src="${it.img}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:.86rem;color:#1c1917">${it.nom}</div>
+              <div style="font-size:.75rem;color:#57534e;margin-top:2px">
+                <strong style="color:#065f46">${gs(it.pre || 0)}</strong> • <span style="color:${stColor};font-weight:700">Stock: ${st}</span>${rutaCat ? ` • <span style="color:#0369a1">🏷️ ${rutaCat}</span>` : ''}
+              </div>
+            </div>
+            <button type="button" class="bm" style="background:#047857;padding:6px 11px;font-size:.78rem">+ Agregar</button>
+          </div>`;
+      }
+    }).join('');
+
+    cont.querySelectorAll('[data-additem]').forEach(row => {
+      row.onmouseenter = () => { row.style.background = '#f0fdf4'; row.style.borderColor = '#10b981'; };
+      row.onmouseleave = () => { row.style.background = '#fff'; row.style.borderColor = '#e7e5e4'; };
+      row.onclick = () => {
+        const elegido = listaOrigen[+row.dataset.additem];
+        if (!elegido) return;
+
+        if (esServ) {
+          if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: new Array() }];
+          // Si la primera fila estaba vacía, la reemplazamos; si no, agregamos una nueva
+          if (mods[0].pzas.length === 1 && !(mods[0].pzas[0].nom || '').trim() && !(parseFloat(mods[0].pzas[0].alto) > 0)) {
+            mods[0].pzas[0] = { nom: elegido.nom, matIdx: +row.dataset.additem, matNom: elegido.nom, cant: 1, ancho: elegido.anc || 60, alto: elegido.pre || 0 };
+          } else {
+            mods[0].pzas.push({ nom: elegido.nom, matIdx: +row.dataset.additem, matNom: elegido.nom, cant: 1, ancho: elegido.anc || 60, alto: elegido.pre || 0 });
+          }
+          renderMods();
+          calc();
+        } else {
+          // Si había una fila de producto vacía, la reemplazamos; si no, agregamos una nueva
+          if (hers.length === 1 && !(hers[0].nom || '').trim() && !(parseFloat(hers[0].pre) > 0)) {
+            hers[0] = { nom: elegido.nom, cant: 1, pre: elegido.pre || 0 };
+          } else {
+            hers.push({ nom: elegido.nom, cant: 1, pre: elegido.pre || 0 });
+          }
+          renderHers();
+          calc();
+        }
+
+        const btn = row.querySelector('button');
+        if (btn) {
+          btn.textContent = '✅ Agregado';
+          btn.style.background = '#16a34a';
+          setTimeout(() => { btn.textContent = '+ Agregar'; btn.style.background = esServ ? '#065f46' : '#047857'; }, 700);
+        }
+      };
+    });
   };
+
+  $('mBusqTxt').oninput = pintarResultados;
+  $('mBusqCat').onchange = pintarResultados;
+  $('mBusqClose').onclick = cerrar;
+  $('mBusqDone').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+
+  $('mBusqManual').onclick = () => {
+    if (esServ) {
+      if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: new Array() }];
+      mods[0].pzas.push({ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 });
+      renderMods();
+    } else {
+      hers.push({ nom: '', cant: 1, pre: 0 });
+      renderHers();
+    }
+    calc();
+    cerrar();
+  };
+
+  pintarResultados();
+  setTimeout(() => $('mBusqTxt')?.focus(), 80);
 }
 
+
+if ($('bAddServSimple')) $('bAddServSimple').onclick = () => abrirBuscadorAvanzadoCatalogo('servs');
 function renderHers() {
   const dl = $('dlHers');
   if (dl) dl.innerHTML = cfg.hers.map(h => `<option value="${h.nom.replace(/"/g, '&quot;')}">${gs(h.pre)}</option>`).join('');
@@ -3600,7 +3739,7 @@ function renderDashboard() {
 
 }
 
-$('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHers(); };
+if ($('bAddHer')) $('bAddHer').onclick = () => abrirBuscadorAvanzadoCatalogo('hers');
 ['compVal', 'fle', 'mar'].forEach(id => { if ($(id)) $(id).oninput = calc; });
 if ($('compTipo')) $('compTipo').onchange = calc;
 
