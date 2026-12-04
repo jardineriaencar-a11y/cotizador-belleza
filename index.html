@@ -309,6 +309,7 @@
       <button type="button" data-sec="secRes">📅 Solicitudes Web (<span id="resCnt">0</span>)</button>
       <button type="button" data-sec="secAge">🗓️ Agenda de Turnos</button>
       <button type="button" data-sec="secHis">📋 Historial (<span id="hCnt">0</span>)</button>
+      <button type="button" data-sec="secCli">👥 Clientes y Créditos</button>
       <button type="button" data-sec="secCom">🛒 Compras e Insumos</button>
       <button type="button" data-sec="secOrd">🧴 Ficha de Preparación</button>
       <button type="button" data-sec="secCat">💆 Catálogo de Servicios</button>
@@ -369,14 +370,15 @@
     <!-- 1. COTIZADOR -->
     <div id="secCot" class="cot-grid-pc hd">
       <div class="cot-col-izq">
+
         <div class="box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <label style="margin:0">Datos del Cliente y Turno</label>
-            <div style="display:flex;align-items:center;gap:6px">
-              <select id="vtaCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
+                <div style="display:flex;align-items:center;gap:6px">
+                <select id="vtaCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
                 <option value="contado">💵 Contado</option>
                 <option value="credito">📝 Crédito</option>
-              </select>
+                </select>
               <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Venta N° 0001</span>
             </div>
           </div>
@@ -543,6 +545,25 @@
 
         <div id="calGridWrap"></div>
         <div id="ageLst" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+        <!-- 1E. CLIENTES Y CUENTAS POR COBRAR -->
+    <div id="secCli" class="hd">
+      <div class="card" style="border-color:#10b981;background:#f0fdf4">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <h3 style="margin:0">👥 Directorio de Clientes y Cuentas por Cobrar</h3>
+          <button type="button" class="bm" style="background:#065f46;padding:6px 11px;font-size:.78rem" id="bNuevoCliModal">+ Nuevo Cliente</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:6px;margin-bottom:8px">
+          <input type="text" id="busqCli" placeholder="🔍 Buscar por nombre, tel o RUC..." style="padding:7px;font-size:.82rem;background:#fff">
+          <select id="filtroCliSaldo" style="padding:7px;font-size:.81rem;background:#fff;font-weight:600;color:#065f46">
+            <option value="todos">📋 Todos los clientes</option>
+            <option value="deuda">📝 Con saldo pendiente</option>
+          </select>
+        </div>
+        <div id="cliResumenBar" style="display:flex;justify-content:space-between;background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #a7f3d0;font-size:.78rem;color:#065f46;margin-bottom:8px"></div>
+        <div id="cliLst"></div>
       </div>
     </div>
 
@@ -1009,11 +1030,13 @@ function iniciarDatos() {
     else db.collection('users').doc(uid).collection('settings').doc('general').set(cfg);
     aplicarCfgUI();
     if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof renderClientes === 'function') renderClientes();
   });
   db.collection('users').doc(uid).collection('cotizaciones').orderBy('ts', 'desc').onSnapshot(snap => {
     cots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     cots.sort((a, b) => (Number(b.num) || 0) - (Number(a.num) || 0) || (b.ts || 0) - (a.ts || 0));
     renderHist(); renderOrdenes(); renderAgenda(); updEst(); cargarContadores();
+    if (typeof renderClientes === 'function') renderClientes();
     if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof sincronizarBloquesPublicos === 'function') sincronizarBloquesPublicos();
   });
@@ -2106,6 +2129,355 @@ function renderComs() {
   });
 }
 
+// --- GESTIÓN DE CLIENTES Y CUENTAS POR COBRAR ---
+function obtenerDirectorioClientes() {
+  const mapa = new Map();
+  const normKey = (nom) => (nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  (cfg.clientes || new Array()).forEach(c => {
+    const k = normKey(c.nom);
+    if (!k) return;
+    mapa.set(k, {
+      id: c.id || k,
+      nom: c.nom.trim(),
+      tel: c.tel || '',
+      ruc: c.ruc || '',
+      dir: c.dir || '',
+      nota: c.nota || '',
+      ventas: new Array(),
+      totalComprado: 0,
+      totalPagado: 0,
+      saldoPendiente: 0
+    });
+  });
+
+  (cots || new Array()).filter(c => !c.anulado).forEach(v => {
+    const k = normKey(v.cli);
+    if (!k) return;
+    if (!mapa.has(k)) {
+      mapa.set(k, {
+        id: k,
+        nom: (v.cli || '').trim(),
+        tel: v.tel || '',
+        ruc: '',
+        dir: v.dir || '',
+        nota: '',
+        ventas: new Array(),
+        totalComprado: 0,
+        totalPagado: 0,
+        saldoPendiente: 0
+      });
+    }
+    const obj = mapa.get(k);
+    if (!obj.tel && v.tel) obj.tel = v.tel;
+    if (!obj.dir && v.dir) obj.dir = v.dir;
+
+    const totDoc = v.totalNum !== undefined ? Number(v.totalNum) : (Number((v.tot || '0').replace(/\D/g, '')) || 0);
+    let pagDoc = 0;
+    let salDoc = 0;
+
+    if (v.pagado) {
+      pagDoc = totDoc;
+      salDoc = 0;
+    } else if (v.condicion === 'credito') {
+      pagDoc = Number(v.montoPagado) || 0;
+      salDoc = v.saldoPendiente !== undefined ? Math.max(0, Number(v.saldoPendiente)) : Math.max(0, totDoc - pagDoc);
+    } else {
+      pagDoc = 0;
+      salDoc = totDoc;
+    }
+
+    obj.ventas.push({ ...v, _totDoc: totDoc, _pagDoc: pagDoc, _salDoc: salDoc });
+    obj.totalComprado += totDoc;
+    obj.totalPagado += pagDoc;
+    obj.saldoPendiente += salDoc;
+  });
+
+  (reservasOwner || new Array()).forEach(r => {
+    const k = normKey(r.cli);
+    if (!k) return;
+    if (!mapa.has(k)) {
+      mapa.set(k, {
+        id: k,
+        nom: (r.cli || '').trim(),
+        tel: r.tel || '',
+        ruc: '',
+        dir: r.dir || '',
+        nota: '',
+        ventas: new Array(),
+        totalComprado: 0,
+        totalPagado: 0,
+        saldoPendiente: 0
+      });
+    } else {
+      const obj = mapa.get(k);
+      if (!obj.tel && r.tel) obj.tel = r.tel;
+      if (!obj.dir && r.dir) obj.dir = r.dir;
+    }
+  });
+
+  return Array.from(mapa.values()).sort((a, b) => b.saldoPendiente - a.saldoPendiente || a.nom.localeCompare(b.nom));
+}
+
+function renderClientes() {
+  const bx = $('cliLst');
+  if (!bx) return;
+  const lista = obtenerDirectorioClientes();
+  const q = ($('busqCli')?.value || '').trim().toLowerCase();
+  const filtro = $('filtroCliSaldo')?.value || 'todos';
+
+  const filtrados = lista.filter(c => {
+    if (filtro === 'deuda' && c.saldoPendiente <= 0) return false;
+    if (q && !`${c.nom} ${c.tel} ${c.ruc} ${c.dir}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const totDeuda = lista.reduce((s, c) => s + c.saldoPendiente, 0);
+  if ($('cliResumenBar')) {
+    $('cliResumenBar').innerHTML = `<span>👥 Clientes: <strong>${lista.length}</strong></span><span>📝 Total por Cobrar: <strong style="color:${totDeuda > 0 ? '#b45309' : '#065f46'}">${gs(totDeuda)}</strong></span>`;
+  }
+
+  if (!filtrados.length) {
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:10px 0">No se encontraron clientes para el filtro seleccionado.</div>';
+    return;
+  }
+
+  bx.innerHTML = filtrados.map(c => {
+    const tieneDeuda = c.saldoPendiente > 0;
+    return `
+      <div class="hit" data-opencli="${encodeURIComponent(c.nom)}" style="background:#fff;border:1.5px solid #e7e5e4;border-left:5px solid ${tieneDeuda ? '#d97706' : '#065f46'};border-radius:11px;padding:10px 12px;margin-bottom:8px;cursor:pointer">
+        <div class="hhd">
+          <span>👤 ${c.nom} ${c.tel ? `<span style="font-weight:400;color:#57534e">(${c.tel})</span>` : ''}</span>
+          ${tieneDeuda
+            ? `<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-size:.73rem;font-weight:800">Saldo: ${gs(c.saldoPendiente)}</span>`
+            : `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:700">✅ Al día</span>`}
+        </div>
+        <div style="font-size:.76rem;color:#57534e;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
+          <span>🛍️ ${c.ventas.length} venta(s) • Total: <strong>${gs(c.totalComprado)}</strong></span>
+          <span style="color:#047857;font-weight:700">Ver Estado de Cuenta ›</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  bx.querySelectorAll('[data-opencli]').forEach(el => {
+    el.onclick = () => abrirModalEstadoCuentaCliente(decodeURIComponent(el.dataset.opencli));
+  });
+}
+function abrirModalNuevoCliente(clienteEditar = null) {
+  let modal = $('modalCliForm');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalCliForm';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #10b981">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#065f46;font-size:1.02rem">👤 ${clienteEditar ? 'Editar Ficha de Cliente' : 'Registrar Nuevo Cliente'}</h3>
+        <button type="button" id="mCliClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+      <div class="fg"><label>Nombre y Apellido *</label><input type="text" id="mCliNom" value="${(clienteEditar?.nom || '').replace(/"/g, '&quot;')}"></div>
+      <div class="row2">
+        <div><label>WhatsApp / Teléfono</label><input type="tel" id="mCliTel" value="${(clienteEditar?.tel || '').replace(/"/g, '&quot;')}"></div>
+        <div><label>RUC / C.I. (Opcional)</label><input type="text" id="mCliRuc" value="${(clienteEditar?.ruc || '').replace(/"/g, '&quot;')}"></div>
+      </div>
+      <div class="fg"><label>Dirección</label><input type="text" id="mCliDir" value="${(clienteEditar?.dir || '').replace(/"/g, '&quot;')}"></div>
+      <div class="fg"><label>Observaciones / Preferencias</label><input type="text" id="mCliNota" value="${(clienteEditar?.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Alergias, preferencias de atención..."></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button type="button" id="mCliCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+        <button type="button" id="mCliSave" class="bm" style="background:#065f46;padding:9px 16px;font-weight:700">💾 Guardar Cliente</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+  $('mCliClose').onclick = cerrar;
+  $('mCliCancel').onclick = cerrar;
+
+  $('mCliSave').onclick = async () => {
+    const nom = $('mCliNom').value.trim();
+    if (!nom) { alert('Ingresa el nombre del cliente.'); return; }
+    if (!Array.isArray(cfg.clientes)) cfg.clientes = new Array();
+
+    const k = nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const idx = cfg.clientes.findIndex(x => (x.nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === k);
+    const nuevoObj = {
+      id: clienteEditar?.id || ('cli_' + Date.now()),
+      nom,
+      tel: $('mCliTel').value.trim(),
+      ruc: $('mCliRuc').value.trim(),
+      dir: $('mCliDir').value.trim(),
+      nota: $('mCliNota').value.trim()
+    };
+    if (idx >= 0) cfg.clientes[idx] = nuevoObj;
+    else cfg.clientes.push(nuevoObj);
+
+    renderClientes();
+    cerrar();
+    if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+  };
+}
+function abrirModalEstadoCuentaCliente(nombreCliente) {
+  const cli = obtenerDirectorioClientes().find(c => c.nom.toLowerCase() === nombreCliente.toLowerCase());
+  if (!cli) return;
+
+  let modal = $('modalCliCuenta');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalCliCuenta';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const ventasConSaldo = cli.ventas.filter(v => v._salDoc > 0);
+  const histVentasHtml = cli.ventas.length
+    ? cli.ventas.map(v => {
+        const abonosHtml = (Array.isArray(v.abonos) && v.abonos.length)
+          ? `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed #d6d3d1;font-size:.73rem;color:#047857">
+               ${v.abonos.map(a => `<div>• Abono ${a.fec}: <strong>${gs(a.monto)}</strong> (${a.forma})</div>`).join('')}
+             </div>`
+          : '';
+        return `
+          <div style="background:#fafaf9;border:1px solid #e7e5e4;border-left:4px solid ${v._salDoc > 0 ? '#d97706' : '#16a34a'};border-radius:8px;padding:8px;margin-bottom:6px;font-size:.78rem">
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>Venta N° ${fmtCorrelativo(v.num || 1)} (${v.fec})</span>
+              <span>${gs(v._totDoc)}</span>
+            </div>
+            <div style="color:#57534e;margin-top:2px">${v.mue || 'Servicios'}</div>
+            <div style="display:flex;justify-content:space-between;margin-top:3px">
+              <span style="color:#16a34a">Pagado: <strong>${gs(v._pagDoc)}</strong></span>
+              <span style="color:${v._salDoc > 0 ? '#b45309' : '#57534e'}">Saldo: <strong>${gs(v._salDoc)}</strong></span>
+            </div>
+            ${abonosHtml}
+          </div>`;
+      }).join('')
+    : '<div style="font-size:.8rem;color:#78716c">Aún no registra ventas.</div>';
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:490px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #10b981;max-height:92vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;color:#065f46;font-size:1.05rem">👤 ${cli.nom}</h3>
+          <div style="font-size:.75rem;color:#57534e;margin-top:2px">${cli.tel ? '📱 ' + cli.tel : ''}${cli.ruc ? ' • RUC: ' + cli.ruc : ''}${cli.dir ? ' • 📍 ' + cli.dir : ''}</div>
+        </div>
+        <button type="button" id="mCuentaClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;text-align:center">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#57534e">Total Ventas</div>
+          <div style="font-size:.85rem;font-weight:800;color:#1c1917">${gs(cli.totalComprado)}</div>
+        </div>
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#047857">Pagado</div>
+          <div style="font-size:.85rem;font-weight:800;color:#16a34a">${gs(cli.totalPagado)}</div>
+        </div>
+        <div style="background:${cli.saldoPendiente > 0 ? '#fffbeb' : '#f8fafc'};border:1px solid ${cli.saldoPendiente > 0 ? '#fcd34d' : '#e2e8f0'};border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#92400e">Saldo Pendiente</div>
+          <div style="font-size:.85rem;font-weight:800;color:${cli.saldoPendiente > 0 ? '#b45309' : '#57534e'}">${gs(cli.saldoPendiente)}</div>
+        </div>
+      </div>
+
+      ${ventasConSaldo.length ? `
+        <div style="background:#f0fdf4;border:1.5px solid #10b981;border-radius:10px;padding:10px;margin-bottom:12px">
+          <div style="font-size:.82rem;font-weight:800;color:#065f46;margin-bottom:6px">💵 Registrar Cobro de Crédito / Abono</div>
+          <div class="fg" style="margin-bottom:6px">
+            <label style="font-size:.73rem">Seleccionar Venta Pendiente</label>
+            <select id="abonoVentaSel" style="padding:6px;font-size:.8rem;background:#fff">
+              ${ventasConSaldo.map(v => `<option value="${v.id}" data-saldo="${v._salDoc}">Venta N° ${fmtCorrelativo(v.num || 1)} (${v.fec}) — Saldo: ${gs(v._salDoc)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row2" style="margin-bottom:8px">
+            <div>
+              <label style="font-size:.73rem">Monto a Cobrar (Gs.)</label>
+              <input type="number" id="abonoMontoInp" value="${ventasConSaldo[0]._salDoc}" min="1" step="5000" style="padding:6px;font-size:.84rem;font-weight:800;background:#fff">
+            </div>
+            <div>
+              <label style="font-size:.73rem">Forma de Cobro (Caja)</label>
+              <select id="abonoFormaSel" style="padding:6px;font-size:.8rem;background:#fff">
+                <option value="Efectivo">💵 Efectivo</option>
+                <option value="Transferencia">🏦 Transferencia</option>
+                <option value="Tarjeta">💳 Tarjeta</option>
+                <option value="QR / Billetera">📱 QR / Billetera</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" id="bRegistrarAbonoCli" class="bm" style="background:#065f46;width:100%;padding:8px;font-size:.82rem">✅ Confirmar Cobro e Ingresar a Caja</button>
+        </div>` : ''}
+
+      <div style="font-size:.8rem;font-weight:700;color:#065f46;margin-bottom:6px">📋 Historial de Movimientos (${cli.ventas.length})</div>
+      <div style="max-height:210px;overflow-y:auto;margin-bottom:12px">${histVentasHtml}</div>
+
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" id="bEditarFichaCli" class="bm" style="background:#0369a1;padding:8px 12px">✏️ Editar Datos Cliente</button>
+        <button type="button" id="mCuentaCerrarBtn" class="bm" style="background:#57534e;padding:8px 14px">Cerrar</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+  $('mCuentaClose').onclick = cerrar;
+  $('mCuentaCerrarBtn').onclick = cerrar;
+  $('bEditarFichaCli').onclick = () => { cerrar(); abrirModalNuevoCliente(cli); };
+
+  if ($('abonoVentaSel')) {
+    $('abonoVentaSel').onchange = e => {
+      const opt = e.target.selectedOptions?.item(0);
+      if (opt && $('abonoMontoInp')) $('abonoMontoInp').value = opt.dataset.saldo || 0;
+    };
+  }
+
+  if ($('bRegistrarAbonoCli')) {
+    $('bRegistrarAbonoCli').onclick = async () => {
+      const vtaId = $('abonoVentaSel')?.value;
+      const vta = cots.find(x => x.id === vtaId);
+      if (!vta) return;
+
+      const totDoc = vta.totalNum !== undefined ? Number(vta.totalNum) : (Number((vta.tot || '0').replace(/\D/g, '')) || 0);
+      const pagPrev = Number(vta.montoPagado) || 0;
+      const salPrev = vta.saldoPendiente !== undefined ? Number(vta.saldoPendiente) : Math.max(0, totDoc - pagPrev);
+
+      const montoCobro = Math.min(salPrev, Math.max(0, parseFloat($('abonoMontoInp')?.value) || 0));
+      if (montoCobro <= 0) { alert('Ingresa un monto válido para cobrar.'); return; }
+
+      const forma = $('abonoFormaSel')?.value || 'Efectivo';
+      const nuevoPag = pagPrev + montoCobro;
+      const nuevoSal = Math.max(0, totDoc - nuevoPag);
+      const quedoPagado = nuevoSal === 0;
+
+      const prevAbonos = Array.isArray(vta.abonos) ? vta.abonos : new Array();
+      const nuevosAbonos = prevAbonos.concat([{
+        ts: Date.now(),
+        fec: new Date().toLocaleDateString('es-PY'),
+        monto: montoCobro,
+        forma: forma,
+        nota: quedoPagado ? 'Cancelación de saldo' : 'Abono a cuenta'
+      }]);
+
+      await db.collection('users').doc(uid).collection('cotizaciones').doc(vtaId).update({
+        montoPagado: nuevoPag,
+        saldoPendiente: nuevoSal,
+        abonos: nuevosAbonos,
+        pagado: quedoPagado
+      });
+
+      if (quedoPagado && !vta.pagado && Array.isArray(vta.hers) && vta.hers.length) {
+        await ajustarStockProductos(vta.hers, -1);
+      }
+
+      cerrar();
+      alert(`✅ Cobro de ${gs(montoCobro)} registrado en ${forma}.`);
+    };
+  }
+}
+
+if ($('bNuevoCliModal')) $('bNuevoCliModal').onclick = () => abrirModalNuevoCliente(null);
+if ($('busqCli')) $('busqCli').oninput = renderClientes;
+if ($('filtroCliSaldo')) $('filtroCliSaldo').onchange = renderClientes;
+
+
 function updEst() {
   let ing = 0, gas = 0, pag = 0, credCli = 0, credProv = 0;
   const caja = { 'Efectivo': 0, 'Transferencia': 0, 'Tarjeta': 0, 'QR / Billetera': 0 };
@@ -2797,13 +3169,14 @@ document.addEventListener('click', e => {
 });
 
 window.navegarA = function(secId, tituloSub = '') {
-  ['secDash','secCot','secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
+  ['secDash','secCot','secHis','secCli','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
   $(secId)?.classList.remove('hd');
   $('navMenu')?.classList.add('hd');
   $('notifPanel')?.classList.add('hd');
   if ($('secSub') && tituloSub) $('secSub').textContent = tituloSub;
   if (secId === 'secDash' && typeof renderDashboard === 'function') renderDashboard();
   if (secId === 'secAge' && typeof renderAgenda === 'function') renderAgenda();
+  if (secId === 'secCli' && typeof renderClientes === 'function') renderClientes();
 };
 
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
