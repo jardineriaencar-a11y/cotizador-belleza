@@ -813,8 +813,8 @@ const $ = id => document.getElementById(id);
 const gs = n => 'Gs. ' + Math.round(n || 0).toLocaleString('es-PY');
 let auth, db, provider, uid = null;
 
-let mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: [{ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 }] }];
-let hers = [];
+let mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: new Array() }];
+let hers = new Array();
 let cots = [], coms = [];
 let cfg = {
   tallNom: 'Centro de Belleza & Bienestar', tallTel: '',
@@ -1471,22 +1471,22 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
   }
 
   modal.innerHTML = `
-    <div style="background:#fff;border-radius:16px;max-width:540px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981;max-height:90vh;display:flex;flex-direction:column">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:10px">
+    <div style="background:#fff;border-radius:16px;max-width:540px;width:100%;height:76vh;max-height:560px;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:10px;flex-shrink:0">
         <h3 style="margin:0;color:#065f46;font-size:1.05rem">${esServ ? '💆 Seleccionar Servicio / Tratamiento' : '🧴 Seleccionar Producto / Insumo'}</h3>
         <button type="button" id="mBusqClose" class="bm bdel" style="padding:5px 10px">✕</button>
       </div>
 
-      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-bottom:10px">
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-bottom:10px;flex-shrink:0">
         <input type="text" id="mBusqTxt" placeholder="🔍 Escribe para buscar..." style="padding:8px;font-size:.85rem;background:#fafaf9">
         <select id="mBusqCat" style="padding:8px;font-size:.82rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46">
           ${generarOpcionesCatsHtml(esServ ? 'servs' : 'hers', '', true)}
         </select>
       </div>
 
-      <div id="mBusqLst" style="flex:1;overflow-y:auto;padding-right:4px;min-height:220px;max-height:55vh"></div>
+      <div id="mBusqLst" style="flex:1;overflow-y:auto;padding-right:4px;min-height:0"></div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e7e5e4;padding-top:10px;margin-top:10px;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e7e5e4;padding-top:10px;margin-top:10px;gap:8px;flex-shrink:0">
         <button type="button" id="mBusqManual" class="bm" style="background:#57534e;padding:8px 12px;font-size:.8rem">✍️ Agregar fila vacía manual</button>
         <button type="button" id="mBusqDone" class="bm" style="background:#065f46;padding:8px 16px;font-size:.82rem">Listo</button>
       </div>
@@ -3751,8 +3751,8 @@ $('bClr').onclick = () => {
   if ($('cHoraTurno')) $('cHoraTurno').innerHTML = '<option value="">Elige fecha...</option>';
   if ($('cHoraInfo')) $('cHoraInfo').textContent = '';
 
-  mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: [{ nom: '', matIdx: '', matNom: '', cant: 1, ancho: 60, alto: 0 }] }];
-  hers = [{ nom: '', cant: 1, pre: 0 }];
+  mods = [{ nom: '', ph: 'Ej: Sesión Principal / Ritual Spa', abierto: true, pzas: new Array() }];
+  hers = new Array();
   if ($('compTipo')) $('compTipo').value = 'gs';
   if ($('compVal')) $('compVal').value = 0;
   $('fle').value = cfg.fle;
