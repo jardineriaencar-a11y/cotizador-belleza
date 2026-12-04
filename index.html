@@ -92,13 +92,13 @@
         max-width: 1180px !important;
         padding: 22px 28px !important;
       }
-      #secCot.cot-grid-pc {
+      .cot-grid-pc {
         display: grid !important;
         grid-template-columns: 1.55fr 1fr;
         gap: 20px;
         align-items: start;
       }
-      #secCot.cot-grid-pc.hd {
+      .cot-grid-pc.hd {
         display: none !important;
       }
       .cot-col-der {
@@ -304,13 +304,14 @@
     </div>
 
     <div class="nav hd np" id="navMenu">
-            <button type="button" data-sec="secDash">📊 Inicio / Dashboard</button>
+      <button type="button" data-sec="secDash">📊 Inicio / Dashboard</button>
       <button type="button" data-sec="secCot">✨ Nueva Venta</button>
       <button type="button" data-sec="secRes">📅 Solicitudes Web (<span id="resCnt">0</span>)</button>
       <button type="button" data-sec="secAge">🗓️ Agenda de Turnos</button>
       <button type="button" data-sec="secHis">📋 Historial (<span id="hCnt">0</span>)</button>
       <button type="button" data-sec="secCli">👥 Clientes y Créditos</button>
-      <button type="button" data-sec="secCom">🛒 Compras e Insumos</button>
+      <button type="button" data-sec="secCom">🛒 Nueva Compra</button>
+      <button type="button" data-sec="secHisCom">🧾 Historial de Compras</button>
       <button type="button" data-sec="secProv">🚚 Proveedores y Pagos</button>
       <button type="button" data-sec="secOrd">🧴 Ficha de Preparación</button>
       <button type="button" data-sec="secCat">💆 Catálogo de Servicios</button>
@@ -542,37 +543,64 @@
     </div>
 
 
-    <!-- 2. COMPRAS -->
-     <div id="secCom" class="hd">
-      <div class="fg"><label>Concepto de Compra / Insumo</label><input type="text" id="comCat" placeholder="Ej: Aceite de almendras 1L, Sábanas descartables, Cremas..."></div>
-      <div class="fg"><label>Fecha</label><input type="date" id="comFec"></div>
-         <div class="fg"><label>Proveedor (Opcional)</label><input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY"></div>
-      <div class="row2" style="margin-bottom:8px">
-      <div>
-       <label>Condición de Compra</label>
-       <select id="comCondicion">
-         <option value="contado">💵 Contado</option>
-         <option value="credito">📝 Crédito Proveedor</option>
-       </select>
-     </div>
-     <div id="comFormaWrap">
-       <label>Forma de Pago (Salida Caja)</label>
-       <select id="comFormaPago">
-         <option value="Efectivo">💵 Efectivo</option>
-         <option value="Transferencia">🏦 Transferencia Bancaria</option>
-         <option value="Tarjeta">💳 Tarjeta</option>
-         <option value="QR / Billetera">📱 QR / Billetera</option>
-       </select>
-     </div>
-     </div>
-      <div class="row2">
-        <div><label>Cantidad</label><input type="number" id="comCan" value="1" step="any"></div>
-        <div><label>Precio Unitario (Gs.)</label><input type="number" id="comPru" placeholder="Ej: 85000" step="any"></div>
+    <!-- 2. NUEVA COMPRA -->
+    <div id="secCom" class="cot-grid-pc hd">
+      <div class="cot-col-izq">
+        <div class="box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <label style="margin:0">Datos del Proveedor y Compra</label>
+            <select id="comCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
+              <option value="contado">💵 Contado</option>
+              <option value="credito">📝 Crédito Proveedor</option>
+            </select>
+          </div>
+          <div class="row2" style="margin-bottom:0">
+            <div>
+              <label style="font-size:.75rem;color:#065f46">🚚 Proveedor (Opcional)</label>
+              <input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY">
+            </div>
+            <div>
+              <label style="font-size:.75rem;color:#065f46">📅 Fecha de Compra</label>
+              <input type="date" id="comFec">
+            </div>
+          </div>
+        </div>
+
+        <div class="pl" style="background:#f0fdf4;border-color:#10b981">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <label style="margin:0;color:#065f46">🧴 Productos e Insumos Comprados</label>
+            <span style="font-size:.78rem;color:#047857;font-weight:700" id="lblComItemsCnt">0 ítem(s)</span>
+          </div>
+          <div id="comItemsCont" style="max-height:360px;overflow-y:auto;padding-right:4px"></div>
+          <button type="button" class="bm badd" style="background:#065f46" id="bAddComBusq">+ Buscar y agregar producto o insumo</button>
+        </div>
       </div>
-      <div class="res" style="margin-bottom:12px"><div class="r" style="margin:0"><span>TOTAL GASTO:</span><strong id="comTot">Gs. 0</strong></div></div>
-      <button type="button" class="btn bsav" style="width:100%" id="bAddCom">➕ Registrar Compra</button>
-      <div class="box"><label style="margin-bottom:8px">Historial de Compras (<span id="cCnt">0</span>):</label><div id="cLst"></div></div>
-     </div>
+
+      <div class="cot-col-der">
+        <div class="res">
+          <div class="r"><span>Ítems cargados:</span><strong id="rComCant">0</strong></div>
+          <div id="rComDetLst" style="font-size:.78rem;color:#57534e;padding-left:6px;margin-bottom:6px"></div>
+          <div class="tot"><span>TOTAL COMPRA:</span><span id="comTot">Gs. 0</span></div>
+        </div>
+        <div class="np">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;width:100%">
+            <button type="button" class="btn bsav" id="bAddCom" style="margin:0;padding:11px 6px;font-size:.88rem">💾 Registrar</button>
+            <button type="button" class="btn bclr" id="bClrCom" style="margin:0;padding:11px 6px;font-size:.88rem">🧹 Limpiar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2A. HISTORIAL DE COMPRAS -->
+    <div id="secHisCom" class="hd">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">🧾 Historial de Compras (<span id="cCnt">0</span>)</h3>
+          <input type="text" id="busqComHis" placeholder="🔍 Filtrar por proveedor o producto..." style="max-width:260px;padding:7px 10px;font-size:.82rem;margin:0">
+        </div>
+        <div id="cLst"></div>
+      </div>
+    </div>
 
     <!-- 2B. PROVEEDORES Y CUENTAS POR PAGAR -->
     <div id="secProv" class="hd">
@@ -1553,23 +1581,17 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
         const elegido = listaOrigen[+row.dataset.additem];
         if (!elegido) return;
 
-        if (esServ) {
+        if (tipo === 'compras') {
+          const costoRef = Math.round(parseFloat(elegido.costoUlt) || parseFloat(elegido.costoProm) || 0);
+          comItems.push({ cat: elegido.nom, can: 1, pru: costoRef });
+          renderComItems();
+        } else if (esServ) {
           if (!mods.length) mods = [{ nom: 'Servicios', abierto: true, pzas: new Array() }];
-          // Si la primera fila estaba vacía, la reemplazamos; si no, agregamos una nueva
-          if (mods[0].pzas.length === 1 && !(mods[0].pzas[0].nom || '').trim() && !(parseFloat(mods[0].pzas[0].alto) > 0)) {
-            mods[0].pzas[0] = { nom: elegido.nom, matIdx: +row.dataset.additem, matNom: elegido.nom, cant: 1, ancho: elegido.anc || 60, alto: elegido.pre || 0 };
-          } else {
-            mods[0].pzas.push({ nom: elegido.nom, matIdx: +row.dataset.additem, matNom: elegido.nom, cant: 1, ancho: elegido.anc || 60, alto: elegido.pre || 0 });
-          }
+          mods[0].pzas.push({ nom: elegido.nom, matIdx: +row.dataset.additem, matNom: elegido.nom, cant: 1, ancho: elegido.anc || 60, alto: elegido.pre || 0 });
           renderMods();
           calc();
         } else {
-          // Si había una fila de producto vacía, la reemplazamos; si no, agregamos una nueva
-          if (hers.length === 1 && !(hers[0].nom || '').trim() && !(parseFloat(hers[0].pre) > 0)) {
-            hers[0] = { nom: elegido.nom, cant: 1, pre: elegido.pre || 0 };
-          } else {
-            hers.push({ nom: elegido.nom, cant: 1, pre: elegido.pre || 0 });
-          }
+          hers.push({ nom: elegido.nom, cant: 1, pre: elegido.pre || 0 });
           renderHers();
           calc();
         }
@@ -3622,7 +3644,7 @@ document.addEventListener('click', e => {
 });
 
 window.navegarA = function(secId, tituloSub = '') {
-  ['secDash','secCot','secHis','secCli','secCom','secProv','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
+  ['secDash','secCot','secHis','secCli','secCom','secHisCom','secProv','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
   $(secId)?.classList.remove('hd');
   $('navMenu')?.classList.add('hd');
   $('notifPanel')?.classList.add('hd');
@@ -3631,6 +3653,7 @@ window.navegarA = function(secId, tituloSub = '') {
   if (secId === 'secAge' && typeof renderAgenda === 'function') renderAgenda();
   if (secId === 'secCli' && typeof renderClientes === 'function') renderClientes();
   if (secId === 'secProv' && typeof renderProveedores === 'function') renderProveedores();
+  if (secId === 'secHisCom' && typeof renderComs === 'function') renderComs();
 };
 
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -3975,83 +3998,219 @@ if (estaPagado && hersLimpios.length) {
 
 $('comFec').valueAsDate = new Date();
 
-let comItems = [{ cat: '', can: 1, pru: '' }];
+let comItems = new Array();
+
+function calcCom() {
+  let tot = 0, cantTot = 0;
+  comItems.forEach(it => {
+    const c = parseFloat(it.can) || 0;
+    const p = parseFloat(it.pru) || 0;
+    tot += c * p;
+    cantTot += c;
+  });
+  if ($('comTot')) $('comTot').textContent = gs(tot);
+  if ($('lblComItemsCnt')) $('lblComItemsCnt').textContent = `${comItems.length} ítem(s)`;
+  if ($('rComCant')) $('rComCant').textContent = cantTot;
+  if ($('rComDetLst')) {
+    $('rComDetLst').innerHTML = comItems
+      .filter(it => (it.cat || '').trim())
+      .map(it => `<div>• ${it.can}× ${it.cat}: <strong>${gs((parseFloat(it.can) || 0) * (parseFloat(it.pru) || 0))}</strong></div>`)
+      .join('');
+  }
+}
 
 function renderComItems() {
-  const cont = $('comItemsLst');
+  const cont = $('comItemsCont');
   if (!cont) return;
   cont.innerHTML = '';
-  let totGeneral = 0;
 
-  comItems.forEach((it, i) => {
-    const sub = (parseFloat(it.can) || 0) * (parseFloat(it.pru) || 0);
-    totGeneral += sub;
+  if (!comItems.length) {
+    cont.innerHTML = '<div style="font-size:.8rem;color:#78716c;padding:8px 0">Toca el botón verde de abajo para buscar productos del catálogo o agregar un gasto manual.</div>';
+    calcCom();
+    return;
+  }
+
+  comItems.forEach((it, idx) => {
     const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:1.6fr .55fr .9fr auto;gap:5px;margin-bottom:6px;align-items:center';
+    row.style.cssText = 'background:#fff;border:1px solid #d6d3d1;border-radius:10px;padding:8px;margin-bottom:7px';
     row.innerHTML = `
-      <input type="text" list="dlHers" value="${(it.cat || '').replace(/"/g, '&quot;')}" placeholder="🔍 Producto o insumo..." data-ci="${i}" data-ck="cat" style="padding:7px;font-size:.82rem;min-width:0">
-      <input type="number" value="${it.can}" placeholder="Cant" min="1" step="any" data-ci="${i}" data-ck="can" style="padding:7px;font-size:.82rem;min-width:0">
-      <input type="number" value="${it.pru}" placeholder="Gs. Unit" min="0" step="any" data-ci="${i}" data-ck="pru" style="padding:7px;font-size:.82rem;min-width:0">
-      ${comItems.length > 1 ? `<button type="button" class="bm bdel" data-delci="${i}" style="padding:6px 8px">✕</button>` : '<span style="width:28px"></span>'}
-    `;
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+        <input type="text" value="${(it.cat || '').replace(/"/g, '&quot;')}" data-ci="${idx}" data-ck="cat" placeholder="Producto o concepto..." style="font-weight:700;font-size:.84rem;padding:6px 8px;flex:1">
+        <button type="button" class="bm bdel" data-cdel="${idx}" style="padding:6px 9px">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px;align-items:center">
+        <div>
+          <label style="font-size:.69rem;color:#57534e;margin-bottom:2px">Cantidad</label>
+          <input type="number" value="${it.can}" min="0.1" step="any" data-ci="${idx}" data-ck="can" style="padding:5px 7px;font-size:.82rem">
+        </div>
+        <div>
+          <label style="font-size:.69rem;color:#57534e;margin-bottom:2px">Costo Unit. (Gs.)</label>
+          <input type="number" value="${it.pru || ''}" placeholder="0" step="any" data-ci="${idx}" data-ck="pru" style="padding:5px 7px;font-size:.82rem">
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:.68rem;color:#57534e">Subtotal</div>
+          <strong style="font-size:.83rem;color:#065f46" id="comSub_${idx}">${gs((parseFloat(it.can) || 0) * (parseFloat(it.pru) || 0))}</strong>
+        </div>
+      </div>`;
     cont.appendChild(row);
   });
 
-  if ($('comTot')) $('comTot').textContent = gs(totGeneral);
-
-  cont.querySelectorAll('[data-ci]').forEach(el => el.oninput = e => {
-    const i = +e.target.dataset.ci, k = e.target.dataset.ck;
-    comItems[i][k] = k === 'cat' ? e.target.value : e.target.value;
-    let tot = 0;
-    comItems.forEach(x => tot += (parseFloat(x.can) || 0) * (parseFloat(x.pru) || 0));
-    if ($('comTot')) $('comTot').textContent = gs(tot);
+  cont.querySelectorAll('[data-ci]').forEach(el => {
+    el.oninput = e => {
+      const i = +e.target.dataset.ci, k = e.target.dataset.ck;
+      comItems[i][k] = k === 'cat' ? e.target.value : (parseFloat(e.target.value) || 0);
+      const subEl = $(`comSub_${i}`);
+      if (subEl) subEl.textContent = gs((parseFloat(comItems[i].can) || 0) * (parseFloat(comItems[i].pru) || 0));
+      calcCom();
+    };
   });
 
-  cont.querySelectorAll('[data-delci]').forEach(b => b.onclick = () => {
-    comItems.splice(+b.dataset.delci, 1);
-    renderComItems();
+  cont.querySelectorAll('[data-cdel]').forEach(b => {
+    b.onclick = () => {
+      comItems.splice(+b.dataset.cdel, 1);
+      renderComItems();
+    };
+  });
+
+  calcCom();
+}
+
+function abrirModalPagoCompra(totalNum, condicionCom) {
+  return new Promise(resolve => {
+    let modal = $('modalPagoCom');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalPagoCom';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+      document.body.appendChild(modal);
+    }
+
+    const esCred = condicionCom === 'credito';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;max-width:410px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #0369a1">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+          <h3 style="margin:0;color:#0369a1;font-size:1.05rem">${esCred ? '📝 Compra a Crédito — Entrega Inicial' : '💸 Forma de Pago (Salida Caja)'}</h3>
+          <button type="button" id="mPComClose" class="bm bdel" style="padding:4px 9px">✕</button>
+        </div>
+
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;text-align:center;margin-bottom:12px">
+          <div style="font-size:.75rem;color:#0369a1;font-weight:700">TOTAL DE LA COMPRA</div>
+          <div style="font-size:1.35rem;font-weight:800;color:#0369a1">${gs(totalNum)}</div>
+        </div>
+
+        ${esCred ? `
+          <div class="fg" style="margin-bottom:10px">
+            <label style="font-size:.8rem;color:#44403c">Entrega Inicial al Proveedor (Gs.) — deja en 0 si todo queda a crédito</label>
+            <input type="number" id="mPComMonto" value="0" min="0" max="${totalNum}" step="5000" style="font-weight:800;font-size:1rem">
+          </div>
+          <div id="mPComSaldoInfo" style="font-size:.78rem;color:#991b1b;background:#fef2f2;padding:6px 9px;border-radius:7px;margin-bottom:10px">
+            Saldo pendiente por pagar: <strong>${gs(totalNum)}</strong>
+          </div>
+        ` : `<input type="hidden" id="mPComMonto" value="${totalNum}">`}
+
+        <div class="fg" id="mPComFormaWrap" style="${esCred ? 'display:none' : ''};margin-bottom:14px">
+          <label style="font-size:.8rem;color:#0369a1">Método de Pago (Salida de Caja)</label>
+          <select id="mPComForma" style="font-weight:700">
+            <option value="Efectivo">💵 Efectivo</option>
+            <option value="Transferencia">🏦 Transferencia Bancaria</option>
+            <option value="Tarjeta">💳 Tarjeta</option>
+            <option value="QR / Billetera">📱 QR / Billetera</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="mPComCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+          <button type="button" id="mPComOk" class="bm" style="background:#0369a1;padding:9px 16px;font-weight:700">✅ Confirmar y Registrar</button>
+        </div>
+      </div>`;
+
+    modal.style.display = 'flex';
+    const cerrar = (res) => { modal.style.display = 'none'; resolve(res); };
+
+    if (esCred && $('mPComMonto')) {
+      $('mPComMonto').oninput = () => {
+        const ent = Math.min(totalNum, Math.max(0, parseFloat($('mPComMonto').value) || 0));
+        const sal = Math.max(0, totalNum - ent);
+        if ($('mPComSaldoInfo')) $('mPComSaldoInfo').innerHTML = `Saldo pendiente por pagar: <strong>${gs(sal)}</strong>`;
+        if ($('mPComFormaWrap')) $('mPComFormaWrap').style.display = ent > 0 ? 'block' : 'none';
+      };
+    }
+
+    $('mPComClose').onclick = () => cerrar(null);
+    $('mPComCancel').onclick = () => cerrar(null);
+    $('mPComOk').onclick = () => {
+      const entrega = esCred ? Math.min(totalNum, Math.max(0, parseFloat($('mPComMonto')?.value) || 0)) : totalNum;
+      const forma = $('mPComForma')?.value || 'Efectivo';
+      cerrar({ entrega, forma });
+    };
   });
 }
 
-(function iniciarFormComprasMulti() {
-  const inpCat = $('comCat');
-  if (!inpCat || $('comItemsLst')) return;
+if ($('bAddComBusq')) $('bAddComBusq').onclick = () => abrirBuscadorAvanzadoCatalogo('compras');
 
-  const boxCat = inpCat.closest('div');
-  const boxCan = $('comCan')?.closest('div');
-  const boxPru = $('comPru')?.closest('div');
-  const filaCanPru = $('comCan')?.closest('.row, .row2, .row3');
-
-  if (boxCat) boxCat.style.display = 'none';
-  if (filaCanPru) filaCanPru.style.display = 'none';
-  else {
-    if (boxCan) boxCan.style.display = 'none';
-    if (boxPru) boxPru.style.display = 'none';
-  }
-
-  const wrap = document.createElement('div');
-  wrap.style.marginTop = '8px';
-  wrap.innerHTML = `
-    <div style="display:grid;grid-template-columns:1.6fr .55fr .9fr auto;gap:5px;font-size:.72rem;font-weight:700;color:#065f46;margin-bottom:4px;padding:0 2px">
-      <span>Producto / Concepto</span><span>Cant.</span><span>Costo Unit.</span><span style="width:28px"></span>
-    </div>
-    <div id="comItemsLst"></div>
-    <button type="button" id="bAddLineaCom" class="bm" style="background:#047857;width:100%;padding:7px;font-size:.8rem;margin:4px 0 8px 0">+ Agregar otro ítem a esta compra</button>
-  `;
-
-  const boxFec = $('comFec')?.closest('div');
-  if (boxFec && boxFec.parentElement) {
-    boxFec.parentElement.insertBefore(wrap, boxFec.nextSibling);
-  } else if (boxCat && boxCat.parentElement) {
-    boxCat.parentElement.insertBefore(wrap, boxCat);
-  }
-
-  $('bAddLineaCom').onclick = () => {
-    comItems.push({ cat: '', can: 1, pru: '' });
+if ($('bClrCom')) {
+  $('bClrCom').onclick = () => {
+    comItems = new Array();
+    if ($('comProv')) $('comProv').value = '';
+    if ($('comCondicion')) $('comCondicion').value = 'contado';
+    if ($('comFec')) $('comFec').value = new Date().toISOString().slice(0, 10);
     renderComItems();
   };
-  renderComItems();
-})();
+}
+
+if ($('bAddCom')) {
+  $('bAddCom').onclick = async () => {
+    const validos = comItems
+      .map(it => ({ cat: (it.cat || '').trim(), can: parseFloat(it.can) || 0, pru: parseFloat(it.pru) || 0 }))
+      .filter(it => it.cat && it.can > 0 && it.pru > 0);
+
+    if (!validos.length) {
+      alert('Agrega al menos un producto o gasto válido con cantidad y costo unitario.');
+      return;
+    }
+
+    const monTotal = validos.reduce((s, it) => s + (it.can * it.pru), 0);
+    const condCom = $('comCondicion')?.value || 'contado';
+    const pagoRes = await abrirModalPagoCompra(monTotal, condCom);
+    if (!pagoRes) return;
+
+    const formaCom = pagoRes.forma;
+    const pagadoCom = pagoRes.entrega;
+    const saldoCom = Math.max(0, monTotal - pagadoCom);
+    const provVal = ($('comProv')?.value || '').trim();
+    const resumenTitulo = validos.length === 1 ? validos[0].cat : `${validos[0].cat} (+${validos.length - 1} más)`;
+
+    await db.collection('users').doc(uid).collection('compras').add({
+      ts: Date.now(),
+      fec: $('comFec')?.value || new Date().toISOString().slice(0, 10),
+      prov: provVal,
+      cat: resumenTitulo,
+      can: validos.reduce((s, it) => s + it.can, 0),
+      pru: validos.length === 1 ? validos[0].pru : 0,
+      mon: monTotal,
+      condicion: condCom,
+      formaPago: formaCom,
+      montoPagado: pagadoCom,
+      saldoPendiente: saldoCom,
+      abonos: pagadoCom > 0 ? new Array({ ts: Date.now(), fec: $('comFec')?.value || '', monto: pagadoCom, forma: formaCom, nota: condCom === 'credito' ? 'Entrega inicial' : 'Pago contado' }) : new Array(),
+      items: validos
+    });
+
+    // Actualizar stock y costo promedio ponderado en catálogo
+    if (typeof actualizarStockYCostoPorCompra === 'function') {
+      await actualizarStockYCostoPorCompra(validos);
+    }
+
+    comItems = new Array();
+    if ($('comProv')) $('comProv').value = '';
+    if ($('comCondicion')) $('comCondicion').value = 'contado';
+    renderComItems();
+    alert('✅ Compra registrada correctamente.');
+  };
+}
+
+if ($('busqComHis')) $('busqComHis').oninput = renderComs;
+renderComItems();
 
 $('bAddCom').onclick = async () => {
   const validos = comItems
