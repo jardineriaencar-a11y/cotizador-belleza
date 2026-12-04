@@ -305,7 +305,7 @@
 
     <div class="nav hd np" id="navMenu">
             <button type="button" data-sec="secDash">📊 Inicio / Dashboard</button>
-      <button type="button" data-sec="secCot">✨ Nuevo Presupuesto</button>
+      <button type="button" data-sec="secCot">✨ Nueva Venta</button>
       <button type="button" data-sec="secRes">📅 Solicitudes Web (<span id="resCnt">0</span>)</button>
       <button type="button" data-sec="secAge">🗓️ Agenda de Turnos</button>
       <button type="button" data-sec="secHis">📋 Historial (<span id="hCnt">0</span>)</button>
@@ -325,7 +325,7 @@
             <h3 style="margin:0;color:#065f46;font-size:1rem">📊 Panel Principal</h3>
             <div id="dashFechaHoy" style="font-size:.76rem;color:#047857;font-weight:600"></div>
           </div>
-          <button type="button" class="bm" style="background:#065f46;padding:8px 13px;font-size:.82rem" onclick="navegarA('secCot','Nuevo Presupuesto')">✨ + Nuevo Presupuesto</button>
+       <button type="button" class="bm" style="background:#065f46;padding:8px 13px;font-size:.82rem" onclick="navegarA('secCot','Nueva Venta')">✨ + Nueva Venta</button>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px">
@@ -372,7 +372,7 @@
         <div class="box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <label style="margin:0">Datos del Cliente y Turno</label>
-            <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Presupuesto N° 0001</span>
+            <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Venta N° 0001</span>
           </div>
           <div class="row2">
             <input type="text" id="cNom" placeholder="Nombre del cliente">
@@ -433,6 +433,34 @@
           </div>
           <input type="hidden" id="mar" value="0">
         </div>
+           <div class="box np" style="background:#f0fdf4;border:1.5px solid #10b981;border-radius:11px;padding:10px;margin-top:10px">
+     <label style="color:#065f46;margin-bottom:6px">💳 Condición de Venta y Forma de Cobro</label>
+     <div class="row2" style="margin-bottom:6px">
+       <div>
+         <label style="font-size:.75rem">Condición</label>
+         <select id="vtaCondicion">
+           <option value="contado">💵 Contado</option>
+           <option value="credito">📝 Crédito Cliente</option>
+         </select>
+       </div>
+       <div id="vtaFormaWrap">
+         <label style="font-size:.75rem">Forma de Cobro (Caja)</label>
+         <select id="vtaFormaPago">
+           <option value="Efectivo">💵 Efectivo</option>
+           <option value="Transferencia">🏦 Transferencia Bancaria</option>
+           <option value="Tarjeta">💳 Tarjeta Débito / Crédito</option>
+           <option value="QR / Billetera">📱 QR / Billetera</option>
+         </select>
+       </div>
+       <div id="vtaCredWrap" class="hd">
+         <label style="font-size:.75rem">Entrega Inicial (Gs. - Opcional)</label>
+         <input type="number" id="vtaEntregaIni" value="0" min="0" step="5000" placeholder="0">
+       </div>
+     </div>
+     <div id="vtaCredNota" class="hd" style="font-size:.74rem;color:#92400e;background:#fef3c7;padding:5px 8px;border-radius:6px">
+       📌 El saldo restante quedará registrado en <strong>Crédito Cliente</strong> para cobrarlo luego.
+     </div>
+   </div>
       </div>
 
       <div class="cot-col-der">
@@ -444,7 +472,7 @@
           <div class="r" style="border-top:1px solid #a7f3d0;padding-top:5px;margin-top:4px"><span>Subtotal Base:</span><strong id="rBase">Gs. 0</strong></div>
           <div class="r"><span id="lblComp">Cargo extra / Descuento:</span><strong id="rMo">Gs. 0</strong></div>
           <div class="r"><span>Viático / Domicilio:</span><strong id="rFle">Gs. 0</strong></div>
-          <div class="tot"><span>TOTAL PRESUPUESTO:</span><span id="rPre">Gs. 0</span></div>
+          <div class="tot"><span>TOTAL VENTA:</span><span id="rPre">Gs. 0</span></div>
         </div>
 
         <div class="np">
@@ -456,11 +484,11 @@
       </div>
     </div>
 
-    <!-- 1B. HISTORIAL DE PRESUPUESTOS -->
+    <!-- 1B. HISTORIAL DE VENTAS -->
     <div id="secHis" class="hd">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-          <h3 style="margin:0">📋 Historial de Presupuestos Guardados</h3>
+          <h3 style="margin:0">📋 Historial de Ventas Guardadas</h3>
           <input type="text" id="busqHis" placeholder="🔍 Filtrar por cliente o paquete..." style="max-width:260px;padding:7px 10px;font-size:.82rem;margin:0">
         </div>
         <div id="hLst"></div>
@@ -518,6 +546,25 @@
     <div id="secCom" class="hd">
       <div class="fg"><label>Concepto de Compra / Insumo</label><input type="text" id="comCat" placeholder="Ej: Aceite de almendras 1L, Sábanas descartables, Cremas..."></div>
       <div class="fg"><label>Fecha</label><input type="date" id="comFec"></div>
+         <div class="fg"><label>Proveedor (Opcional)</label><input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY"></div>
+   <div class="row2" style="margin-bottom:8px">
+     <div>
+       <label>Condición de Compra</label>
+       <select id="comCondicion">
+         <option value="contado">💵 Contado</option>
+         <option value="credito">📝 Crédito Proveedor</option>
+       </select>
+     </div>
+     <div id="comFormaWrap">
+       <label>Forma de Pago (Salida Caja)</label>
+       <select id="comFormaPago">
+         <option value="Efectivo">💵 Efectivo</option>
+         <option value="Transferencia">🏦 Transferencia Bancaria</option>
+         <option value="Tarjeta">💳 Tarjeta</option>
+         <option value="QR / Billetera">📱 QR / Billetera</option>
+       </select>
+     </div>
+   </div>
       <div class="row2">
         <div><label>Cantidad</label><input type="number" id="comCan" value="1" step="any"></div>
         <div><label>Precio Unitario (Gs.)</label><input type="number" id="comPru" placeholder="Ej: 85000" step="any"></div>
@@ -571,15 +618,28 @@
       <button type="button" class="btn bcfg" id="bSavCat">💾 Guardar Catálogo de Servicios</button>
     </div>
 
-    <div id="secEst" class="hd">
-      <div class="card">
-        <h3>📈 Resumen Financiero Real (Centro / Gabinete)</h3>
-        <div class="r"><span>Servicios cobrados (Pagados):</span><strong id="erCnt">0</strong></div>
-        <div class="r"><span>Ingresos Totales (Pagados):</span><strong style="color:#16a34a" id="erIng">Gs. 0</strong></div>
-        <div class="r"><span>Gastos en Productos e Insumos:</span><strong style="color:#dc2626" id="erGas">Gs. 0</strong></div>
-        <div class="tot" style="margin-top:10px"><span>UTILIDAD NETA:</span><span id="erNet">Gs. 0</span></div>
-      </div>
-    </div>
+ <div id="secEst" class="hd">
+   <div class="card">
+     <h3>📈 Resumen Financiero Real (Centro / Gabinete)</h3>
+     <div class="r"><span>Ventas cobradas (Contado + Abonos):</span><strong id="erCnt">0</strong></div>
+     <div class="r"><span>Ingresos Efectivamente Cobrados:</span><strong style="color:#16a34a" id="erIng">Gs. 0</strong></div>
+     <div class="r"><span>Gastos Pagados (Contado + Abonos):</span><strong style="color:#dc2626" id="erGas">Gs. 0</strong></div>
+     <div class="tot" style="margin-top:10px"><span>FLUJO NETO DE CAJA:</span><span id="erNet">Gs. 0</span></div>
+   </div>
+
+   <div class="card" style="border-color:#10b981;background:#f0fdf4">
+     <h3>💰 Composición de Caja (Saldo por Método de Pago)</h3>
+     <p style="font-size:.75rem;color:#57534e;margin-bottom:8px">Ingresos cobrados menos egresos pagados según cada medio de pago:</p>
+     <div id="cajaComposicionLst"></div>
+   </div>
+
+   <div class="card" style="border-color:#fcd34d;background:#fffbeb">
+     <h3>📝 Cartera de Créditos Pendientes</h3>
+     <div class="r"><span>Créditos por Cobrar a Clientes:</span><strong style="color:#b45309" id="erCredCli">Gs. 0</strong></div>
+     <div class="r" style="margin-bottom:0"><span>Créditos por Pagar a Proveedores:</span><strong style="color:#dc2626" id="erCredProv">Gs. 0</strong></div>
+   </div>
+ </div>
+
 
     <div id="secAdm" class="hd">
       <div class="card" style="border-color:#10b981;background:#f0fdf4">
@@ -1160,7 +1220,7 @@ async function cargarContadores() {
     proxNumCot = Math.max((parseInt(d.cotNum, 10) || 0) + 1, maxCotHist + 1);
     proxNumOrd = Math.max((parseInt(d.ordNum, 10) || 0) + 1, maxOrdHist + 1);
     if ($('badgeNumCot') && !$('badgeNumCot').dataset.cargado) {
-      $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(proxNumCot);
+      $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(proxNumCot);
     }
   } catch (e) { console.error('Error contadores:', e); }
 }
@@ -1783,7 +1843,7 @@ mods = [{ nom: it.mue || '', ph: 'Ej: Bajo mesada / Cuerpo principal', abierto: 
   document.querySelector('[data-sec="secCot"]')?.click();
   if ($('badgeNumCot')) {
     $('badgeNumCot').dataset.cargado = '1';
-    $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(it.num || 1);
+    $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(it.num || 1);
   }
 
 
@@ -1816,7 +1876,7 @@ function obtenerSiguienteCorrelativo() {
 
 function actualizarBadgeCorrelativo() {
   if ($('badgeNumCot')) {
-    $('badgeNumCot').textContent = 'Presupuesto N° ' + String(obtenerSiguienteCorrelativo()).padStart(4, '0');
+    $('badgeNumCot').textContent = 'Venta N° ' + String(obtenerSiguienteCorrelativo()).padStart(4, '0');
   }
 }
 
@@ -2042,19 +2102,68 @@ function renderComs() {
 }
 
 function updEst() {
-  let ing = 0, gas = 0, pag = 0;
+  let ing = 0, gas = 0, pag = 0, credCli = 0, credProv = 0;
+  const caja = { 'Efectivo': 0, 'Transferencia': 0, 'Tarjeta': 0, 'QR / Billetera': 0 };
+
   const cotsVigentes = cots.filter(c => !c.anulado);
   cotsVigentes.forEach(c => {
-    if (c.pagado) {
-      ing += Number((c.tot || '0').replace(/\D/g, '')) || 0;
+    const totDoc = c.totalNum !== undefined ? Number(c.totalNum) : (Number((c.tot || '0').replace(/\D/g, '')) || 0);
+
+    if (Array.isArray(c.abonos) && c.abonos.length) {
+      c.abonos.forEach(ab => {
+        const m = Number(ab.monto) || 0;
+        ing += m;
+        const f = ab.forma || c.formaPago || 'Efectivo';
+        caja[f] = (caja[f] || 0) + m;
+      });
+      credCli += Math.max(0, Number(c.saldoPendiente) || 0);
+      if (c.pagado) pag++;
+    } else if (c.pagado) {
+      ing += totDoc;
       pag++;
+      const f = c.formaPago || 'Efectivo';
+      caja[f] = (caja[f] || 0) + totDoc;
+    } else if (c.condicion === 'credito') {
+      credCli += Math.max(0, c.saldoPendiente !== undefined ? Number(c.saldoPendiente) : totDoc);
     }
   });
-  coms.forEach(m => gas += Number(m.mon) || 0);
+
+  coms.forEach(m => {
+    const monDoc = Number(m.mon) || 0;
+    if (Array.isArray(m.abonos) && m.abonos.length) {
+      m.abonos.forEach(ab => {
+        const val = Number(ab.monto) || 0;
+        gas += val;
+        const f = ab.forma || m.formaPago || 'Efectivo';
+        caja[f] = (caja[f] || 0) - val;
+      });
+      credProv += Math.max(0, Number(m.saldoPendiente) || 0);
+    } else if (m.condicion === 'credito') {
+      credProv += Math.max(0, m.saldoPendiente !== undefined ? Number(m.saldoPendiente) : monDoc);
+    } else {
+      gas += monDoc;
+      const f = m.formaPago || 'Efectivo';
+      caja[f] = (caja[f] || 0) - monDoc;
+    }
+  });
+
   $('erCnt').textContent = pag + ' de ' + cotsVigentes.length;
   $('erIng').textContent = gs(ing);
   $('erGas').textContent = gs(gas);
   $('erNet').textContent = gs(ing - gas);
+  if ($('erCredCli')) $('erCredCli').textContent = gs(credCli);
+  if ($('erCredProv')) $('erCredProv').textContent = gs(credProv);
+
+  const bxCaja = $('cajaComposicionLst');
+  if (bxCaja) {
+    const iconos = { 'Efectivo': '💵', 'Transferencia': '🏦', 'Tarjeta': '💳', 'QR / Billetera': '📱' };
+    bxCaja.innerHTML = Object.entries(caja).map(([metodo, saldo]) => `
+      <div class="r" style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #d1fae5;margin-bottom:5px">
+        <span>${iconos[metodo] || '💰'} <strong>${metodo}</strong></span>
+        <strong style="color:${saldo < 0 ? '#dc2626' : '#065f46'}">${gs(saldo)}</strong>
+      </div>
+    `).join('');
+  }
 }
 
 let catTabActiva = 'servs';
@@ -2802,6 +2911,22 @@ function renderDashboard() {
 $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHers(); };
 ['compVal', 'fle', 'mar'].forEach(id => { if ($(id)) $(id).oninput = calc; });
 if ($('compTipo')) $('compTipo').onchange = calc;
+
+if ($('vtaCondicion')) {
+  $('vtaCondicion').onchange = () => {
+    const esCred = $('vtaCondicion').value === 'credito';
+    $('vtaFormaWrap')?.classList.toggle('hd', esCred && (parseFloat($('vtaEntregaIni')?.value) || 0) <= 0);
+    $('vtaCredWrap')?.classList.toggle('hd', !esCred);
+    $('vtaCredNota')?.classList.toggle('hd', !esCred);
+  };
+}
+if ($('vtaEntregaIni')) {
+  $('vtaEntregaIni').oninput = () => {
+    const ent = parseFloat($('vtaEntregaIni').value) || 0;
+    $('vtaFormaWrap')?.classList.toggle('hd', ent <= 0);
+  };
+}
+
 $('bClr').onclick = () => {
   reservaIdEnCotizador = null;
   ['cNom', 'cTel', 'cMue', 'cDir'].forEach(id => $(id).value = '');
@@ -2823,7 +2948,7 @@ $('bClr').onclick = () => {
     const sig = (typeof proxNumCot === 'number' && proxNumCot > 0)
       ? proxNumCot
       : (cots.reduce((m, it) => Math.max(m, Number(it.num) || 0), 0) + 1);
-    $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(sig);
+    $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(sig);
   }
 };
 
@@ -2872,27 +2997,48 @@ $('bSav').onclick = async () => {
     const hersLimpios = hers.map(h => ({ nom: h.nom || '', cant: h.cant || 1, pre: h.pre || 0 }));
     const numCot = await reservarSiguienteNumero('cot');
 
-    await db.collection('users').doc(uid).collection('cotizaciones').add({
-      ts: Date.now(),
-      fec: new Date().toLocaleDateString('es-PY'),
-      cli: cliVal,
-      tel: $('cTel').value.trim(),
-      mue: mueAuto,
-      dir: dirVal,
-      fecTurnoIso: fecTurnoIso,
-      fecTurno: fecTurnoFmt,
-      horaTurno: horaTurno,
-      compTipo: $('compTipo')?.value || 'gs',
-      num: numCot,
-      compVal: parseFloat($('compVal')?.value) || 0,
-      fle: $('fle').value,
-      mar: $('mar').value,
-      tot: $('rPre').textContent,
-      pagado: false,
-      mods: modsLimpios,
-      pzas: pzasLimpias,
-      hers: hersLimpios
-    });
+const totalNum = parseInt(String($('rPre').textContent || '0').replace(/\D/g, ''), 10) || 0;
+const condicionVta = $('vtaCondicion')?.value || 'contado';
+const formaPagoVta = $('vtaFormaPago')?.value || 'Efectivo';
+const entregaIni = condicionVta === 'credito' ? Math.min(totalNum, Math.max(0, parseFloat($('vtaEntregaIni')?.value) || 0)) : totalNum;
+const saldoPend = Math.max(0, totalNum - entregaIni);
+const estaPagado = saldoPend === 0;
+
+const abonosInit = entregaIni > 0
+  ? new Array({ ts: Date.now(), fec: new Date().toLocaleDateString('es-PY'), monto: entregaIni, forma: formaPagoVta, nota: condicionVta === 'credito' ? 'Entrega inicial' : 'Pago contado' })
+  : new Array();
+
+await db.collection('users').doc(uid).collection('cotizaciones').add({
+  ts: Date.now(),
+  fec: new Date().toLocaleDateString('es-PY'),
+  cli: cliVal,
+  tel: $('cTel').value.trim(),
+  mue: mueAuto,
+  dir: dirVal,
+  fecTurnoIso: fecTurnoIso,
+  fecTurno: fecTurnoFmt,
+  horaTurno: horaTurno,
+  compTipo: $('compTipo')?.value || 'gs',
+  num: numCot,
+  compVal: parseFloat($('compVal')?.value) || 0,
+  fle: $('fle').value,
+  mar: $('mar').value,
+  tot: $('rPre').textContent,
+  totalNum: totalNum,
+  condicion: condicionVta,
+  formaPago: formaPagoVta,
+  montoPagado: entregaIni,
+  saldoPendiente: saldoPend,
+  abonos: abonosInit,
+  pagado: estaPagado,
+  mods: modsLimpios,
+  pzas: pzasLimpias,
+  hers: hersLimpios
+});
+
+if (estaPagado && hersLimpios.length) {
+  await ajustarStockProductos(hersLimpios, -1);
+}
 
     const resOrigen = reservaIdEnCotizador ? reservasOwner.find(x => x.id === reservaIdEnCotizador) : null;
     const yaAgendadoEnReserva = resOrigen && resOrigen.agendadoGCal === true;
@@ -2911,7 +3057,7 @@ $('bSav').onclick = async () => {
 
     
     proxNumCot = numCot + 1;
-    if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(proxNumCot);
+    if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(proxNumCot);
 
     if (reservaIdEnCotizador) {
       await db.collection('users').doc(uid).collection('reservas').doc(reservaIdEnCotizador).update({
@@ -3028,15 +3174,28 @@ $('bAddCom').onclick = async () => {
     ? validos[0].cat
     : `${validos[0].cat} (+${validos.length - 1} ítem/s más)`;
 
-  await db.collection('users').doc(uid).collection('compras').add({
-    ts: Date.now(),
-    fec: $('comFec').value,
-    cat: resumenTitulo,
-    can: validos.reduce((s, it) => s + it.can, 0),
-    pru: validos.length === 1 ? validos[0].pru : 0,
-    mon: monTotal,
-    items: validos
-  });
+const provVal = ($('comProv')?.value || '').trim();
+const condCom = $('comCondicion')?.value || 'contado';
+const formaCom = $('comFormaPago')?.value || 'Efectivo';
+const pagadoCom = condCom === 'contado' ? monTotal : 0;
+const saldoCom = condCom === 'credito' ? monTotal : 0;
+
+await db.collection('users').doc(uid).collection('compras').add({
+  ts: Date.now(),
+  fec: $('comFec').value,
+  prov: provVal,
+  cat: resumenTitulo,
+  can: validos.reduce((s, it) => s + it.can, 0),
+  pru: validos.length === 1 ? validos[0].pru : 0,
+  mon: monTotal,
+  condicion: condCom,
+  formaPago: formaCom,
+  montoPagado: pagadoCom,
+  saldoPendiente: saldoCom,
+  abonos: pagadoCom > 0 ? new Array({ ts: Date.now(), fec: $('comFec').value, monto: pagadoCom, forma: formaCom, nota: 'Pago contado' }) : new Array(),
+  items: validos
+});
+if ($('comProv')) $('comProv').value = '';
 
   await ajustarStockProductos(
     validos.map(it => ({ nom: it.cat, cant: it.can, pru: it.pru })),
@@ -4364,7 +4523,7 @@ if ($('bResetNum')) {
     await db.collection('users').doc(uid).collection('settings').doc('contadores').set({ cotNum: 0, ordNum: 0 }, { merge: true });
     proxNumCot = 1;
     proxNumOrd = 1;
-    if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Presupuesto N° ' + fmtCorrelativo(1);
+    if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(1);
     alert('✅ Contador reiniciado a N° 0001.');
   };
 }
