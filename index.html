@@ -288,7 +288,7 @@
       </div>
     </div>
 
-    <p class="sub" id="secSub">Presupuesto de Servicios y Bienestar</p>
+    <p class="sub" id="secSub">Gestión de Ventas y Bienestar</p>
 
     <div id="pwaBanner" class="np" style="background:linear-gradient(135deg,#065f46,#047857);color:#fff;padding:12px 14px;border-radius:12px;margin:10px 0 14px 0;box-shadow:0 4px 12px rgba(6,95,70,.2)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
@@ -370,9 +370,15 @@
     <div id="secCot" class="cot-grid-pc hd">
       <div class="cot-col-izq">
         <div class="box">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <label style="margin:0">Datos del Cliente y Turno</label>
-            <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Venta N° 0001</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <select id="vtaCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
+                <option value="contado">💵 Contado</option>
+                <option value="credito">📝 Crédito</option>
+              </select>
+              <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Venta N° 0001</span>
+            </div>
           </div>
           <div class="row2">
             <input type="text" id="cNom" placeholder="Nombre del cliente">
@@ -433,7 +439,6 @@
           </div>
           <input type="hidden" id="mar" value="0">
         </div>
-           <div class="box np" style="background:#f0fdf4;border:1.5px solid #10b981;border-radius:11px;padding:10px;margin-top:10px">
      <label style="color:#065f46;margin-bottom:6px">💳 Condición de Venta y Forma de Cobro</label>
      <div class="row2" style="margin-bottom:6px">
        <div>
@@ -2952,6 +2957,77 @@ $('bClr').onclick = () => {
   }
 };
 
+function abrirModalCobroVenta(totalNum, condicionVta) {
+  return new Promise(resolve => {
+    let modal = $('modalCobroVta');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalCobroVta';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+      document.body.appendChild(modal);
+    }
+
+    const esCred = condicionVta === 'credito';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;max-width:410px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+          <h3 style="margin:0;color:#065f46;font-size:1.05rem">${esCred ? '📝 Venta a Crédito — Entrega Inicial' : '💰 Forma de Cobro (Caja)'}</h3>
+          <button type="button" id="mCobClose" class="bm bdel" style="padding:4px 9px">✕</button>
+        </div>
+
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px;text-align:center;margin-bottom:12px">
+          <div style="font-size:.75rem;color:#047857;font-weight:700">TOTAL DE LA VENTA</div>
+          <div style="font-size:1.35rem;font-weight:800;color:#065f46">${gs(totalNum)}</div>
+        </div>
+
+        ${esCred ? `
+          <div class="fg" style="margin-bottom:10px">
+            <label style="font-size:.8rem;color:#44403c">Entrega / Seña Inicial (Gs.) — deja en 0 si todo queda a crédito</label>
+            <input type="number" id="mCobMonto" value="0" min="0" max="${totalNum}" step="5000" style="font-weight:800;font-size:1rem">
+          </div>
+          <div id="mCobSaldoInfo" style="font-size:.78rem;color:#92400e;background:#fef3c7;padding:6px 9px;border-radius:7px;margin-bottom:10px">
+            Saldo pendiente cliente: <strong>${gs(totalNum)}</strong>
+          </div>
+        ` : `<input type="hidden" id="mCobMonto" value="${totalNum}">`}
+
+        <div class="fg" id="mCobFormaWrap" style="${esCred ? 'display:none' : ''};margin-bottom:14px">
+          <label style="font-size:.8rem;color:#065f46">Método de Cobro (Composición de Caja)</label>
+          <select id="mCobForma" style="font-weight:700">
+            <option value="Efectivo">💵 Efectivo</option>
+            <option value="Transferencia">🏦 Transferencia Bancaria</option>
+            <option value="Tarjeta">💳 Tarjeta Débito / Crédito</option>
+            <option value="QR / Billetera">📱 QR / Billetera</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="mCobCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+          <button type="button" id="mCobOk" class="bm" style="background:#065f46;padding:9px 16px;font-weight:700">✅ Confirmar y Guardar</button>
+        </div>
+      </div>`;
+
+    modal.style.display = 'flex';
+    const cerrar = (res) => { modal.style.display = 'none'; resolve(res); };
+
+    if (esCred && $('mCobMonto')) {
+      $('mCobMonto').oninput = () => {
+        const ent = Math.min(totalNum, Math.max(0, parseFloat($('mCobMonto').value) || 0));
+        const sal = Math.max(0, totalNum - ent);
+        if ($('mCobSaldoInfo')) $('mCobSaldoInfo').innerHTML = `Saldo pendiente cliente: <strong>${gs(sal)}</strong>`;
+        if ($('mCobFormaWrap')) $('mCobFormaWrap').style.display = ent > 0 ? 'block' : 'none';
+      };
+    }
+
+    $('mCobClose').onclick = () => cerrar(null);
+    $('mCobCancel').onclick = () => cerrar(null);
+    $('mCobOk').onclick = () => {
+      const entrega = esCred ? Math.min(totalNum, Math.max(0, parseFloat($('mCobMonto')?.value) || 0)) : totalNum;
+      const forma = $('mCobForma')?.value || 'Efectivo';
+      cerrar({ entrega, forma });
+    };
+  });
+}
+
 
 $('bSav').onclick = async () => {
   if (!uid) { alert('⚠️ Inicia sesión primero para guardar.'); return; }
@@ -2995,46 +3071,55 @@ $('bSav').onclick = async () => {
     }];
     const pzasLimpias = obtenerTodasLasPzas(modsLimpios);
     const hersLimpios = hers.map(h => ({ nom: h.nom || '', cant: h.cant || 1, pre: h.pre || 0 }));
+
+    const totalNum = parseInt(String($('rPre').textContent || '0').replace(/\D/g, ''), 10) || 0;
+    const condicionVta = $('vtaCondicion')?.value || 'contado';
+
+    const cobroRes = await abrirModalCobroVenta(totalNum, condicionVta);
+    if (!cobroRes) return; // Si tocó Cancelar en la ventana, no guarda
+
+    const formaPagoVta = cobroRes.forma;
+    const entregaIni = cobroRes.entrega;
+    const saldoPend = Math.max(0, totalNum - entregaIni);
+    const estaPagado = saldoPend === 0;
+
+    const abonosInit = entregaIni > 0
+      ? new Array({ ts: Date.now(), fec: new Date().toLocaleDateString('es-PY'), monto: entregaIni, forma: formaPagoVta, nota: condicionVta === 'credito' ? 'Entrega inicial' : 'Pago contado' })
+      : new Array();
+
     const numCot = await reservarSiguienteNumero('cot');
 
-const totalNum = parseInt(String($('rPre').textContent || '0').replace(/\D/g, ''), 10) || 0;
-const condicionVta = $('vtaCondicion')?.value || 'contado';
-const formaPagoVta = $('vtaFormaPago')?.value || 'Efectivo';
-const entregaIni = condicionVta === 'credito' ? Math.min(totalNum, Math.max(0, parseFloat($('vtaEntregaIni')?.value) || 0)) : totalNum;
-const saldoPend = Math.max(0, totalNum - entregaIni);
-const estaPagado = saldoPend === 0;
+    await db.collection('users').doc(uid).collection('cotizaciones').add({
+      ts: Date.now(),
+      fec: new Date().toLocaleDateString('es-PY'),
+      cli: cliVal,
+      tel: $('cTel').value.trim(),
+      mue: mueAuto,
+      dir: dirVal,
+      fecTurnoIso: fecTurnoIso,
+      fecTurno: fecTurnoFmt,
+      horaTurno: horaTurno,
+      compTipo: $('compTipo')?.value || 'gs',
+      num: numCot,
+      compVal: parseFloat($('compVal')?.value) || 0,
+      fle: $('fle').value,
+      mar: $('mar').value,
+      tot: $('rPre').textContent,
+      totalNum: totalNum,
+      condicion: condicionVta,
+      formaPago: formaPagoVta,
+      montoPagado: entregaIni,
+      saldoPendiente: saldoPend,
+      abonos: abonosInit,
+      pagado: estaPagado,
+      mods: modsLimpios,
+      pzas: pzasLimpias,
+      hers: hersLimpios
+    });
 
-const abonosInit = entregaIni > 0
-  ? new Array({ ts: Date.now(), fec: new Date().toLocaleDateString('es-PY'), monto: entregaIni, forma: formaPagoVta, nota: condicionVta === 'credito' ? 'Entrega inicial' : 'Pago contado' })
-  : new Array();
-
-await db.collection('users').doc(uid).collection('cotizaciones').add({
-  ts: Date.now(),
-  fec: new Date().toLocaleDateString('es-PY'),
-  cli: cliVal,
-  tel: $('cTel').value.trim(),
-  mue: mueAuto,
-  dir: dirVal,
-  fecTurnoIso: fecTurnoIso,
-  fecTurno: fecTurnoFmt,
-  horaTurno: horaTurno,
-  compTipo: $('compTipo')?.value || 'gs',
-  num: numCot,
-  compVal: parseFloat($('compVal')?.value) || 0,
-  fle: $('fle').value,
-  mar: $('mar').value,
-  tot: $('rPre').textContent,
-  totalNum: totalNum,
-  condicion: condicionVta,
-  formaPago: formaPagoVta,
-  montoPagado: entregaIni,
-  saldoPendiente: saldoPend,
-  abonos: abonosInit,
-  pagado: estaPagado,
-  mods: modsLimpios,
-  pzas: pzasLimpias,
-  hers: hersLimpios
-});
+    if (estaPagado && hersLimpios.length) {
+      await ajustarStockProductos(hersLimpios, -1);
+    }
 
 if (estaPagado && hersLimpios.length) {
   await ajustarStockProductos(hersLimpios, -1);
@@ -3068,7 +3153,7 @@ if (estaPagado && hersLimpios.length) {
     }
 
     $('bClr').click();
-    alert(`✅ Presupuesto N° ${fmtCorrelativo(numCot)} guardado`);
+    alert(`✅ Venta N° ${fmtCorrelativo(numCot)} guardado`);
   } catch (err) {
     console.error('Error al guardar:', err);
     alert('❌ No se pudo guardar: ' + err.message);
