@@ -311,6 +311,7 @@
       <button type="button" data-sec="secHis">📋 Historial (<span id="hCnt">0</span>)</button>
       <button type="button" data-sec="secCli">👥 Clientes y Créditos</button>
       <button type="button" data-sec="secCom">🛒 Compras e Insumos</button>
+      <button type="button" data-sec="secProv">🚚 Proveedores y Pagos</button>
       <button type="button" data-sec="secOrd">🧴 Ficha de Preparación</button>
       <button type="button" data-sec="secCat">💆 Catálogo de Servicios</button>
       <button type="button" data-sec="secEst">📊 Estado de Resultado</button>
@@ -569,12 +570,12 @@
 
 
     <!-- 2. COMPRAS -->
-    <div id="secCom" class="hd">
+     <div id="secCom" class="hd">
       <div class="fg"><label>Concepto de Compra / Insumo</label><input type="text" id="comCat" placeholder="Ej: Aceite de almendras 1L, Sábanas descartables, Cremas..."></div>
       <div class="fg"><label>Fecha</label><input type="date" id="comFec"></div>
          <div class="fg"><label>Proveedor (Opcional)</label><input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY"></div>
-   <div class="row2" style="margin-bottom:8px">
-     <div>
+      <div class="row2" style="margin-bottom:8px">
+      <div>
        <label>Condición de Compra</label>
        <select id="comCondicion">
          <option value="contado">💵 Contado</option>
@@ -590,7 +591,7 @@
          <option value="QR / Billetera">📱 QR / Billetera</option>
        </select>
      </div>
-   </div>
+     </div>
       <div class="row2">
         <div><label>Cantidad</label><input type="number" id="comCan" value="1" step="any"></div>
         <div><label>Precio Unitario (Gs.)</label><input type="number" id="comPru" placeholder="Ej: 85000" step="any"></div>
@@ -598,9 +599,29 @@
       <div class="res" style="margin-bottom:12px"><div class="r" style="margin:0"><span>TOTAL GASTO:</span><strong id="comTot">Gs. 0</strong></div></div>
       <button type="button" class="btn bsav" style="width:100%" id="bAddCom">➕ Registrar Compra</button>
       <div class="box"><label style="margin-bottom:8px">Historial de Compras (<span id="cCnt">0</span>):</label><div id="cLst"></div></div>
+     </div>
+
+    <!-- 2B. PROVEEDORES Y CUENTAS POR PAGAR -->
+    <div id="secProv" class="hd">
+      <div class="card" style="border-color:#0369a1;background:#f0f9ff">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <h3 style="margin:0;color:#0369a1">🚚 Directorio de Proveedores y Cuentas por Pagar</h3>
+          <button type="button" class="bm" style="background:#0369a1;padding:6px 11px;font-size:.78rem" id="bNuevoProvModal">+ Nuevo Proveedor</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:6px;margin-bottom:8px">
+          <input type="text" id="busqProv" placeholder="🔍 Buscar proveedor, tel o RUC..." style="padding:7px;font-size:.82rem;background:#fff">
+          <select id="filtroProvSaldo" style="padding:7px;font-size:.81rem;background:#fff;font-weight:600;color:#0369a1">
+            <option value="todos">📋 Todos los proveedores</option>
+            <option value="deuda">📝 Con saldo por pagar</option>
+          </select>
+        </div>
+        <div id="provResumenBar" style="display:flex;justify-content:space-between;background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #bae6fd;font-size:.78rem;color:#0369a1;margin-bottom:8px"></div>
+        <div id="provLst"></div>
+      </div>
     </div>
 
-    <div id="secOrd" class="hd">
+
+     <div id="secOrd" class="hd">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
           <h3 style="margin:0">🧴 Ficha de Preparación de Sesiones e Insumos</h3>
@@ -644,7 +665,7 @@
       <button type="button" class="btn bcfg" id="bSavCat">💾 Guardar Catálogo de Servicios</button>
     </div>
 
- <div id="secEst" class="hd">
+   <div id="secEst" class="hd">
    <div class="card">
      <h3>📈 Resumen Financiero Real (Centro / Gabinete)</h3>
      <div class="r"><span>Ventas cobradas (Contado + Abonos):</span><strong id="erCnt">0</strong></div>
@@ -664,7 +685,7 @@
      <div class="r"><span>Créditos por Cobrar a Clientes:</span><strong style="color:#b45309" id="erCredCli">Gs. 0</strong></div>
      <div class="r" style="margin-bottom:0"><span>Créditos por Pagar a Proveedores:</span><strong style="color:#dc2626" id="erCredProv">Gs. 0</strong></div>
    </div>
- </div>
+   </div>
 
 
     <div id="secAdm" class="hd">
@@ -1031,6 +1052,7 @@ function iniciarDatos() {
     aplicarCfgUI();
     if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof renderClientes === 'function') renderClientes();
+    if (typeof renderProveedores === 'function') renderProveedores();
   });
   db.collection('users').doc(uid).collection('cotizaciones').orderBy('ts', 'desc').onSnapshot(snap => {
     cots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1043,6 +1065,7 @@ function iniciarDatos() {
   db.collection('users').doc(uid).collection('compras').orderBy('ts', 'desc').onSnapshot(snap => {
     coms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderComs(); updEst();
+    if (typeof renderProveedores === 'function') renderProveedores();
   });
   cargarReservasOwner();
 }
@@ -2477,6 +2500,318 @@ if ($('bNuevoCliModal')) $('bNuevoCliModal').onclick = () => abrirModalNuevoClie
 if ($('busqCli')) $('busqCli').oninput = renderClientes;
 if ($('filtroCliSaldo')) $('filtroCliSaldo').onchange = renderClientes;
 
+// --- GESTIÓN DE PROVEEDORES Y CUENTAS POR PAGAR ---
+function obtenerDirectorioProveedores() {
+  const mapa = new Map();
+  const normKey = (nom) => (nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  (cfg.proveedores || new Array()).forEach(p => {
+    const k = normKey(p.nom);
+    if (!k) return;
+    mapa.set(k, {
+      id: p.id || k,
+      nom: p.nom.trim(),
+      tel: p.tel || '',
+      ruc: p.ruc || '',
+      dir: p.dir || '',
+      nota: p.nota || '',
+      compras: new Array(),
+      totalComprado: 0,
+      totalPagado: 0,
+      saldoPendiente: 0
+    });
+  });
+
+  (coms || new Array()).forEach(m => {
+    const nomProv = (m.prov || '').trim() || 'Proveedor General / Varios';
+    const k = normKey(nomProv);
+    if (!mapa.has(k)) {
+      mapa.set(k, {
+        id: k,
+        nom: nomProv,
+        tel: '',
+        ruc: '',
+        dir: '',
+        nota: '',
+        compras: new Array(),
+        totalComprado: 0,
+        totalPagado: 0,
+        saldoPendiente: 0
+      });
+    }
+    const obj = mapa.get(k);
+    const monDoc = Number(m.mon) || 0;
+    let pagDoc = 0;
+    let salDoc = 0;
+
+    if (m.condicion === 'credito') {
+      pagDoc = Number(m.montoPagado) || 0;
+      salDoc = m.saldoPendiente !== undefined ? Math.max(0, Number(m.saldoPendiente)) : Math.max(0, monDoc - pagDoc);
+    } else {
+      pagDoc = monDoc;
+      salDoc = 0;
+    }
+
+    obj.compras.push({ ...m, _monDoc: monDoc, _pagDoc: pagDoc, _salDoc: salDoc });
+    obj.totalComprado += monDoc;
+    obj.totalPagado += pagDoc;
+    obj.saldoPendiente += salDoc;
+  });
+
+  return Array.from(mapa.values()).sort((a, b) => b.saldoPendiente - a.saldoPendiente || a.nom.localeCompare(b.nom));
+}
+
+function renderProveedores() {
+  const bx = $('provLst');
+  if (!bx) return;
+  const lista = obtenerDirectorioProveedores();
+  const q = ($('busqProv')?.value || '').trim().toLowerCase();
+  const filtro = $('filtroProvSaldo')?.value || 'todos';
+
+  const filtrados = lista.filter(p => {
+    if (filtro === 'deuda' && p.saldoPendiente <= 0) return false;
+    if (q && !`${p.nom} ${p.tel} ${p.ruc} ${p.dir}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const totDeuda = lista.reduce((s, p) => s + p.saldoPendiente, 0);
+  if ($('provResumenBar')) {
+    $('provResumenBar').innerHTML = `<span>🚚 Proveedores: <strong>${lista.length}</strong></span><span>📝 Total por Pagar: <strong style="color:${totDeuda > 0 ? '#dc2626' : '#0369a1'}">${gs(totDeuda)}</strong></span>`;
+  }
+
+  if (!filtrados.length) {
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:10px 0">No se encontraron proveedores para el filtro seleccionado.</div>';
+    return;
+  }
+
+  bx.innerHTML = filtrados.map(p => {
+    const tieneDeuda = p.saldoPendiente > 0;
+    return `
+      <div class="hit" data-openprov="${encodeURIComponent(p.nom)}" style="background:#fff;border:1.5px solid #e7e5e4;border-left:5px solid ${tieneDeuda ? '#dc2626' : '#0369a1'};border-radius:11px;padding:10px 12px;margin-bottom:8px;cursor:pointer">
+        <div class="hhd">
+          <span style="color:#0369a1">🚚 ${p.nom} ${p.tel ? `<span style="font-weight:400;color:#57534e">(${p.tel})</span>` : ''}</span>
+          ${tieneDeuda
+            ? `<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:6px;font-size:.73rem;font-weight:800">Por Pagar: ${gs(p.saldoPendiente)}</span>`
+            : `<span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:700">✅ Al día</span>`}
+        </div>
+        <div style="font-size:.76rem;color:#57534e;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:4px">
+          <span>🛒 ${p.compras.length} compra(s) • Total: <strong>${gs(p.totalComprado)}</strong></span>
+          <span style="color:#0369a1;font-weight:700">Ver Estado de Cuenta ›</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  bx.querySelectorAll('[data-openprov]').forEach(el => {
+    el.onclick = () => abrirModalEstadoCuentaProveedor(decodeURIComponent(el.dataset.openprov));
+  });
+}
+function abrirModalNuevoProveedor(provEditar = null) {
+  let modal = $('modalProvForm');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalProvForm';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #0369a1">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#0369a1;font-size:1.02rem">🚚 ${provEditar ? 'Editar Ficha de Proveedor' : 'Registrar Nuevo Proveedor'}</h3>
+        <button type="button" id="mProvClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+      <div class="fg"><label>Nombre / Razón Social *</label><input type="text" id="mProvNom" value="${(provEditar?.nom || '').replace(/"/g, '&quot;')}"></div>
+      <div class="row2">
+        <div><label>WhatsApp / Teléfono</label><input type="tel" id="mProvTel" value="${(provEditar?.tel || '').replace(/"/g, '&quot;')}"></div>
+        <div><label>RUC</label><input type="text" id="mProvRuc" value="${(provEditar?.ruc || '').replace(/"/g, '&quot;')}"></div>
+      </div>
+      <div class="fg"><label>Dirección</label><input type="text" id="mProvDir" value="${(provEditar?.dir || '').replace(/"/g, '&quot;')}"></div>
+      <div class="fg"><label>Notas / Productos que provee</label><input type="text" id="mProvNota" value="${(provEditar?.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Aceites, descartables, aparatología..."></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button type="button" id="mProvCancel" class="bm" style="background:#78716c;padding:9px 14px">Cancelar</button>
+        <button type="button" id="mProvSave" class="bm" style="background:#0369a1;padding:9px 16px;font-weight:700">💾 Guardar Proveedor</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+  $('mProvClose').onclick = cerrar;
+  $('mProvCancel').onclick = cerrar;
+
+  $('mProvSave').onclick = async () => {
+    const nom = $('mProvNom').value.trim();
+    if (!nom) { alert('Ingresa el nombre del proveedor.'); return; }
+    if (!Array.isArray(cfg.proveedores)) cfg.proveedores = new Array();
+
+    const k = nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const idx = cfg.proveedores.findIndex(x => (x.nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === k);
+    const nuevoObj = {
+      id: provEditar?.id || ('prov_' + Date.now()),
+      nom,
+      tel: $('mProvTel').value.trim(),
+      ruc: $('mProvRuc').value.trim(),
+      dir: $('mProvDir').value.trim(),
+      nota: $('mProvNota').value.trim()
+    };
+    if (idx >= 0) cfg.proveedores[idx] = nuevoObj;
+    else cfg.proveedores.push(nuevoObj);
+
+    renderProveedores();
+    cerrar();
+    if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+  };
+}
+function abrirModalEstadoCuentaProveedor(nombreProv) {
+  const prov = obtenerDirectorioProveedores().find(p => p.nom.toLowerCase() === nombreProv.toLowerCase());
+  if (!prov) return;
+
+  let modal = $('modalProvCuenta');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalProvCuenta';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const comprasConSaldo = prov.compras.filter(m => m._salDoc > 0);
+  const histComprasHtml = prov.compras.length
+    ? prov.compras.map(m => {
+        const abonosHtml = (Array.isArray(m.abonos) && m.abonos.length)
+          ? `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed #d6d3d1;font-size:.73rem;color:#0369a1">
+               ${m.abonos.map(a => `<div>• Pago ${a.fec}: <strong>${gs(a.monto)}</strong> (${a.forma})</div>`).join('')}
+             </div>`
+          : '';
+        return `
+          <div style="background:#fafaf9;border:1px solid #e7e5e4;border-left:4px solid ${m._salDoc > 0 ? '#dc2626' : '#0369a1'};border-radius:8px;padding:8px;margin-bottom:6px;font-size:.78rem">
+            <div style="display:flex;justify-content:space-between;font-weight:700">
+              <span>${m.cat || 'Compra'} (${m.fec})</span>
+              <span>${gs(m._monDoc)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:3px">
+              <span style="color:#0369a1">Pagado: <strong>${gs(m._pagDoc)}</strong></span>
+              <span style="color:${m._salDoc > 0 ? '#dc2626' : '#57534e'}">Saldo: <strong>${gs(m._salDoc)}</strong></span>
+            </div>
+            ${abonosHtml}
+          </div>`;
+      }).join('')
+    : '<div style="font-size:.8rem;color:#78716c">Aún no registra compras.</div>';
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:490px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.28);border:2px solid #0369a1;max-height:92vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;color:#0369a1;font-size:1.05rem">🚚 ${prov.nom}</h3>
+          <div style="font-size:.75rem;color:#57534e;margin-top:2px">${prov.tel ? '📱 ' + prov.tel : ''}${prov.ruc ? ' • RUC: ' + prov.ruc : ''}${prov.dir ? ' • 📍 ' + prov.dir : ''}</div>
+        </div>
+        <button type="button" id="mProvCuentaClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;text-align:center">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#57534e">Total Compras</div>
+          <div style="font-size:.85rem;font-weight:800;color:#1c1917">${gs(prov.totalComprado)}</div>
+        </div>
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#0369a1">Pagado</div>
+          <div style="font-size:.85rem;font-weight:800;color:#0369a1">${gs(prov.totalPagado)}</div>
+        </div>
+        <div style="background:${prov.saldoPendiente > 0 ? '#fef2f2' : '#f8fafc'};border:1px solid ${prov.saldoPendiente > 0 ? '#fca5a5' : '#e2e8f0'};border-radius:8px;padding:7px">
+          <div style="font-size:.69rem;color:#991b1b">Saldo por Pagar</div>
+          <div style="font-size:.85rem;font-weight:800;color:${prov.saldoPendiente > 0 ? '#dc2626' : '#57534e'}">${gs(prov.saldoPendiente)}</div>
+        </div>
+      </div>
+
+      ${comprasConSaldo.length ? `
+        <div style="background:#f0f9ff;border:1.5px solid #0369a1;border-radius:10px;padding:10px;margin-bottom:12px">
+          <div style="font-size:.82rem;font-weight:800;color:#0369a1;margin-bottom:6px">💸 Registrar Pago / Abono a Proveedor</div>
+          <div class="fg" style="margin-bottom:6px">
+            <label style="font-size:.73rem">Seleccionar Compra Pendiente</label>
+            <select id="abonoCompraSel" style="padding:6px;font-size:.8rem;background:#fff">
+              ${comprasConSaldo.map(m => `<option value="${m.id}" data-saldo="${m._salDoc}">${m.cat} (${m.fec}) — Saldo: ${gs(m._salDoc)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row2" style="margin-bottom:8px">
+            <div>
+              <label style="font-size:.73rem">Monto a Pagar (Gs.)</label>
+              <input type="number" id="abonoProvMontoInp" value="${comprasConSaldo[0]._salDoc}" min="1" step="5000" style="padding:6px;font-size:.84rem;font-weight:800;background:#fff">
+            </div>
+            <div>
+              <label style="font-size:.73rem">Forma de Pago (Salida Caja)</label>
+              <select id="abonoProvFormaSel" style="padding:6px;font-size:.8rem;background:#fff">
+                <option value="Efectivo">💵 Efectivo</option>
+                <option value="Transferencia">🏦 Transferencia</option>
+                <option value="Tarjeta">💳 Tarjeta</option>
+                <option value="QR / Billetera">📱 QR / Billetera</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" id="bRegistrarAbonoProv" class="bm" style="background:#0369a1;width:100%;padding:8px;font-size:.82rem">✅ Confirmar Pago y Descontar de Caja</button>
+        </div>` : ''}
+
+      <div style="font-size:.8rem;font-weight:700;color:#0369a1;margin-bottom:6px">📋 Historial de Compras (${prov.compras.length})</div>
+      <div style="max-height:210px;overflow-y:auto;margin-bottom:12px">${histComprasHtml}</div>
+
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" id="bEditarFichaProv" class="bm" style="background:#065f46;padding:8px 12px">✏️ Editar Datos Proveedor</button>
+        <button type="button" id="mProvCuentaCerrarBtn" class="bm" style="background:#57534e;padding:8px 14px">Cerrar</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+  $('mProvCuentaClose').onclick = cerrar;
+  $('mProvCuentaCerrarBtn').onclick = cerrar;
+  $('bEditarFichaProv').onclick = () => { cerrar(); abrirModalNuevoProveedor(prov); };
+
+  if ($('abonoCompraSel')) {
+    $('abonoCompraSel').onchange = e => {
+      const opt = e.target.selectedOptions?.item(0);
+      if (opt && $('abonoProvMontoInp')) $('abonoProvMontoInp').value = opt.dataset.saldo || 0;
+    };
+  }
+
+  if ($('bRegistrarAbonoProv')) {
+    $('bRegistrarAbonoProv').onclick = async () => {
+      const comId = $('abonoCompraSel')?.value;
+      const com = coms.find(x => x.id === comId);
+      if (!com) return;
+
+      const monDoc = Number(com.mon) || 0;
+      const pagPrev = Number(com.montoPagado) || 0;
+      const salPrev = com.saldoPendiente !== undefined ? Number(com.saldoPendiente) : Math.max(0, monDoc - pagPrev);
+
+      const montoPago = Math.min(salPrev, Math.max(0, parseFloat($('abonoProvMontoInp')?.value) || 0));
+      if (montoPago <= 0) { alert('Ingresa un monto válido para pagar.'); return; }
+
+      const forma = $('abonoProvFormaSel')?.value || 'Efectivo';
+      const nuevoPag = pagPrev + montoPago;
+      const nuevoSal = Math.max(0, monDoc - nuevoPag);
+
+      const prevAbonos = Array.isArray(com.abonos) ? com.abonos : new Array();
+      const nuevosAbonos = prevAbonos.concat([{
+        ts: Date.now(),
+        fec: new Date().toLocaleDateString('es-PY'),
+        monto: montoPago,
+        forma: forma,
+        nota: nuevoSal === 0 ? 'Cancelación de saldo' : 'Abono a proveedor'
+      }]);
+
+      await db.collection('users').doc(uid).collection('compras').doc(comId).update({
+        montoPagado: nuevoPag,
+        saldoPendiente: nuevoSal,
+        abonos: nuevosAbonos
+      });
+
+      cerrar();
+      alert(`✅ Pago de ${gs(montoPago)} registrado (${forma}).`);
+    };
+  }
+}
+
+if ($('bNuevoProvModal')) $('bNuevoProvModal').onclick = () => abrirModalNuevoProveedor(null);
+if ($('busqProv')) $('busqProv').oninput = renderProveedores;
+if ($('filtroProvSaldo')) $('filtroProvSaldo').onchange = renderProveedores;
+
 
 function updEst() {
   let ing = 0, gas = 0, pag = 0, credCli = 0, credProv = 0;
@@ -3169,7 +3504,7 @@ document.addEventListener('click', e => {
 });
 
 window.navegarA = function(secId, tituloSub = '') {
-  ['secDash','secCot','secHis','secCli','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
+  ['secDash','secCot','secHis','secCli','secCom','secProv','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
   $(secId)?.classList.remove('hd');
   $('navMenu')?.classList.add('hd');
   $('notifPanel')?.classList.add('hd');
@@ -3177,6 +3512,7 @@ window.navegarA = function(secId, tituloSub = '') {
   if (secId === 'secDash' && typeof renderDashboard === 'function') renderDashboard();
   if (secId === 'secAge' && typeof renderAgenda === 'function') renderAgenda();
   if (secId === 'secCli' && typeof renderClientes === 'function') renderClientes();
+  if (secId === 'secProv' && typeof renderProveedores === 'function') renderProveedores();
 };
 
 $('navMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
