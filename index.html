@@ -442,33 +442,6 @@
           </div>
           <input type="hidden" id="mar" value="0">
         </div>
-     <label style="color:#065f46;margin-bottom:6px">💳 Condición de Venta y Forma de Cobro</label>
-     <div class="row2" style="margin-bottom:6px">
-       <div>
-         <label style="font-size:.75rem">Condición</label>
-         <select id="vtaCondicion">
-           <option value="contado">💵 Contado</option>
-           <option value="credito">📝 Crédito Cliente</option>
-         </select>
-       </div>
-       <div id="vtaFormaWrap">
-         <label style="font-size:.75rem">Forma de Cobro (Caja)</label>
-         <select id="vtaFormaPago">
-           <option value="Efectivo">💵 Efectivo</option>
-           <option value="Transferencia">🏦 Transferencia Bancaria</option>
-           <option value="Tarjeta">💳 Tarjeta Débito / Crédito</option>
-           <option value="QR / Billetera">📱 QR / Billetera</option>
-         </select>
-       </div>
-       <div id="vtaCredWrap" class="hd">
-         <label style="font-size:.75rem">Entrega Inicial (Gs. - Opcional)</label>
-         <input type="number" id="vtaEntregaIni" value="0" min="0" step="5000" placeholder="0">
-       </div>
-     </div>
-     <div id="vtaCredNota" class="hd" style="font-size:.74rem;color:#92400e;background:#fef3c7;padding:5px 8px;border-radius:6px">
-       📌 El saldo restante quedará registrado en <strong>Crédito Cliente</strong> para cobrarlo luego.
-     </div>
-   </div>
       </div>
 
       <div class="cot-col-der">
@@ -812,6 +785,11 @@
         <p style="font-size:.78rem;color:#57534e;margin-bottom:10px">Descarga el manual operativo paso a paso en formato PDF con todas las instrucciones de uso del sistema.</p>
         <button type="button" class="btn" id="bDescargarManualPdf" style="background:#065f46;color:#fff;width:100%;margin:0;padding:11px;font-size:.86rem" onclick="descargarManualUsuarioPDF()">📥 Descargar Manual de Usuario (.pdf)</button>
       </div>
+    </div>
+  </div>
+</div>
+
+
 
 
 
@@ -3626,20 +3604,6 @@ $('bAddHer').onclick = () => { hers.push({ nom: '', cant: 1, pre: 0 }); renderHe
 ['compVal', 'fle', 'mar'].forEach(id => { if ($(id)) $(id).oninput = calc; });
 if ($('compTipo')) $('compTipo').onchange = calc;
 
-if ($('vtaCondicion')) {
-  $('vtaCondicion').onchange = () => {
-    const esCred = $('vtaCondicion').value === 'credito';
-    $('vtaFormaWrap')?.classList.toggle('hd', esCred && (parseFloat($('vtaEntregaIni')?.value) || 0) <= 0);
-    $('vtaCredWrap')?.classList.toggle('hd', !esCred);
-    $('vtaCredNota')?.classList.toggle('hd', !esCred);
-  };
-}
-if ($('vtaEntregaIni')) {
-  $('vtaEntregaIni').oninput = () => {
-    const ent = parseFloat($('vtaEntregaIni').value) || 0;
-    $('vtaFormaWrap')?.classList.toggle('hd', ent <= 0);
-  };
-}
 
 $('bClr').onclick = () => {
   reservaIdEnCotizador = null;
