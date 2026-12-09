@@ -3636,6 +3636,7 @@ function renderCfgLists() {
     $('busqMat').parentElement.insertBefore(fila, $('busqMat'));
     $('busqMat').style.marginBottom = '0';
     fila.appendChild($('busqMat'));
+    $('busqMat').oninput = renderCfgLists;
     const sel = document.createElement('select');
     sel.id = 'filtroCatMat';
     sel.style.cssText = 'margin:0;padding:7px;font-size:.8rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
@@ -3691,6 +3692,7 @@ function renderCfgLists() {
     $('busqHer').parentElement.insertBefore(fila, $('busqHer'));
     $('busqHer').style.marginBottom = '0';
     fila.appendChild($('busqHer'));
+    $('busqHer').oninput = renderCfgLists;
     const sel = document.createElement('select');
     sel.id = 'filtroCatHer';
     sel.style.cssText = 'margin:0;padding:7px;font-size:.8rem;background:#ecfdf5;border-color:#10b981;font-weight:600;color:#065f46';
