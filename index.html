@@ -215,10 +215,13 @@
           </select>
         </div>
 
-        <div class="row2">
-          <div><label>Tu Nombre y Apellido *</label><input type="text" id="resPubCli" placeholder="Ej: María González"></div>
-          <div><label>Tu WhatsApp *</label><input type="tel" id="resPubTel" placeholder="Ej: 0981 123 456"></div>
-        </div>
+          <div class="row2">
+            <div style="display:flex;gap:5px;align-items:center">
+              <input type="text" id="cNom" placeholder="Nombre del cliente" style="flex:1;min-width:0">
+              <button type="button" id="bBusqCliVta" class="bm" title="Buscar cliente guardado" style="background:#065f46;padding:9px 11px;flex-shrink:0">🔍</button>
+            </div>
+            <input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)">
+          </div>
         <div class="fg" id="resPubDirWrap" style="display:none">
           <label>Dirección para servicio a domicilio *</label>
           <input type="text" id="resPubDir" placeholder="Barrio, calle y referencia">
@@ -557,7 +560,10 @@
           <div class="row2" style="margin-bottom:0">
             <div>
               <label style="font-size:.75rem;color:#065f46">🚚 Proveedor (Opcional)</label>
-              <input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY">
+              <div style="display:flex;gap:5px;align-items:center">
+                <input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY" style="flex:1;min-width:0">
+                <button type="button" id="bBusqProvCom" class="bm" title="Buscar proveedor guardado" style="background:#0369a1;padding:9px 11px;flex-shrink:0">🔍</button>
+              </div>
             </div>
             <div>
               <label style="font-size:.75rem;color:#065f46">📅 Fecha de Compra</label>
@@ -2280,18 +2286,37 @@ function renderComs() {
 // --- GESTIÓN DE CLIENTES Y CUENTAS POR COBRAR ---
 function obtenerDirectorioClientes() {
   const mapa = new Map();
-  const normKey = (nom) => (nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const normNom = (nom) => (nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const normTel = (tel) => {
+    const d = (tel || '').replace(/\D/g, '');
+    return d.length >= 7 ? d.slice(-8) : '';
+  };
 
+  const buscarKeyExistente = (nom, tel) => {
+    const tKey = normTel(tel);
+    const nKey = normNom(nom);
+    if (tKey && mapa.has('tel_' + tKey)) return 'tel_' + tKey;
+    for (const [k, val] of mapa.entries()) {
+      if (tKey && normTel(val.tel) === tKey) return k;
+      if (nKey && normNom(val.nom) === nKey) return k;
+    }
+    return tKey ? ('tel_' + tKey) : ('nom_' + nKey);
+  };
+
+  // 1. Clientes oficiales guardados en cfg.clientes
   (cfg.clientes || new Array()).forEach(c => {
-    const k = normKey(c.nom);
-    if (!k) return;
-    mapa.set(k, {
-      id: c.id || k,
-      nom: c.nom.trim(),
-      tel: c.tel || '',
-      ruc: c.ruc || '',
-      dir: c.dir || '',
-      nota: c.nota || '',
+    const nKey = normNom(c.nom);
+    const tKey = normTel(c.tel);
+    if (!nKey && !tKey) return;
+    const key = tKey ? ('tel_' + tKey) : ('nom_' + nKey);
+    mapa.set(key, {
+      id: c.id || key,
+      nom: (c.nom || '').trim(),
+      tel: (c.tel || '').trim(),
+      ruc: (c.ruc || '').trim(),
+      dir: (c.dir || '').trim(),
+      nota: (c.nota || '').trim(),
+      oficial: true,
       ventas: new Array(),
       totalComprado: 0,
       totalPagado: 0,
@@ -2299,39 +2324,40 @@ function obtenerDirectorioClientes() {
     });
   });
 
+  // 2. Agrupar Ventas (cots) vinculándolas al mismo cliente si coincide teléfono o nombre
   (cots || new Array()).filter(c => !c.anulado).forEach(v => {
-    const k = normKey(v.cli);
-    if (!k) return;
-    if (!mapa.has(k)) {
-      mapa.set(k, {
-        id: k,
+    const nKey = normNom(v.cli);
+    const tKey = normTel(v.tel);
+    if (!nKey && !tKey) return;
+    const key = buscarKeyExistente(v.cli, v.tel);
+
+    if (!mapa.has(key)) {
+      mapa.set(key, {
+        id: key,
         nom: (v.cli || '').trim(),
-        tel: v.tel || '',
+        tel: (v.tel || '').trim(),
         ruc: '',
-        dir: v.dir || '',
+        dir: (v.dir || '').trim(),
         nota: '',
+        oficial: false,
         ventas: new Array(),
         totalComprado: 0,
         totalPagado: 0,
         saldoPendiente: 0
       });
     }
-    const obj = mapa.get(k);
-    if (!obj.tel && v.tel) obj.tel = v.tel;
-    if (!obj.dir && v.dir) obj.dir = v.dir;
+    const obj = mapa.get(key);
+    if (!obj.tel && v.tel) obj.tel = v.tel.trim();
+    if (!obj.dir && v.dir && v.dir !== 'En el local') obj.dir = v.dir.trim();
 
     const totDoc = v.totalNum !== undefined ? Number(v.totalNum) : (Number((v.tot || '0').replace(/\D/g, '')) || 0);
-    let pagDoc = 0;
-    let salDoc = 0;
-
+    let pagDoc = 0, salDoc = 0;
     if (v.pagado) {
       pagDoc = totDoc;
-      salDoc = 0;
     } else if (v.condicion === 'credito') {
       pagDoc = Number(v.montoPagado) || 0;
       salDoc = v.saldoPendiente !== undefined ? Math.max(0, Number(v.saldoPendiente)) : Math.max(0, totDoc - pagDoc);
     } else {
-      pagDoc = 0;
       salDoc = totDoc;
     }
 
@@ -2339,29 +2365,6 @@ function obtenerDirectorioClientes() {
     obj.totalComprado += totDoc;
     obj.totalPagado += pagDoc;
     obj.saldoPendiente += salDoc;
-  });
-
-  (reservasOwner || new Array()).forEach(r => {
-    const k = normKey(r.cli);
-    if (!k) return;
-    if (!mapa.has(k)) {
-      mapa.set(k, {
-        id: k,
-        nom: (r.cli || '').trim(),
-        tel: r.tel || '',
-        ruc: '',
-        dir: r.dir || '',
-        nota: '',
-        ventas: new Array(),
-        totalComprado: 0,
-        totalPagado: 0,
-        saldoPendiente: 0
-      });
-    } else {
-      const obj = mapa.get(k);
-      if (!obj.tel && r.tel) obj.tel = r.tel;
-      if (!obj.dir && r.dir) obj.dir = r.dir;
-    }
   });
 
   return Array.from(mapa.values()).sort((a, b) => b.saldoPendiente - a.saldoPendiente || a.nom.localeCompare(b.nom));
@@ -2451,6 +2454,17 @@ function abrirModalNuevoCliente(clienteEditar = null) {
 
     const k = nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const idx = cfg.clientes.findIndex(x => (x.nom || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === k);
+        const telDig = $('mCliTel').value.replace(/\D/g, '').slice(-8);
+    const rucVal = $('mCliRuc').value.trim();
+    const dup = cfg.clientes.find((x, i) => i !== idx && (
+      (telDig && (x.tel || '').replace(/\D/g, '').slice(-8) === telDig) ||
+      (rucVal && (x.ruc || '').trim() === rucVal)
+    ));
+    if (dup) {
+      alert(`⚠️ Ya existe un cliente registrado con ese mismo WhatsApp o RUC: "${dup.nom}". Edita su ficha existente para evitar duplicados.`);
+      return;
+    }
+
     const nuevoObj = {
       id: clienteEditar?.id || ('cli_' + Date.now()),
       nom,
@@ -2936,6 +2950,93 @@ function abrirModalEstadoCuentaProveedor(nombreProv) {
 if ($('bNuevoProvModal')) $('bNuevoProvModal').onclick = () => abrirModalNuevoProveedor(null);
 if ($('busqProv')) $('busqProv').oninput = renderProveedores;
 if ($('filtroProvSaldo')) $('filtroProvSaldo').onchange = renderProveedores;
+function abrirSelectorDirectorio(tipo) {
+  const esCli = tipo === 'cli';
+  let modal = $('modalSelDir');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalSelDir';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const lista = esCli ? obtenerDirectorioClientes() : obtenerDirectorioProveedores().filter(p => p.nom !== 'Proveedor General / Varios');
+  const colorMain = esCli ? '#065f46' : '#0369a1';
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:460px;width:100%;height:72vh;max-height:520px;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid ${colorMain};display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:10px;flex-shrink:0">
+        <h3 style="margin:0;color:${colorMain};font-size:1.02rem">${esCli ? '👤 Seleccionar Cliente' : '🚚 Seleccionar Proveedor'}</h3>
+        <button type="button" id="mDirClose" class="bm bdel" style="padding:5px 10px">✕</button>
+      </div>
+
+      <input type="text" id="mDirBusq" placeholder="🔍 Buscar por nombre, teléfono o RUC..." style="padding:8px;font-size:.84rem;background:#fafaf9;margin-bottom:10px;flex-shrink:0">
+
+      <div id="mDirLst" style="flex:1;overflow-y:auto;padding-right:3px;min-height:0"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e7e5e4;padding-top:10px;margin-top:10px;flex-shrink:0">
+        <button type="button" id="mDirNuevo" class="bm" style="background:${colorMain};padding:8px 12px;font-size:.8rem">+ Crear nuevo ${esCli ? 'cliente' : 'proveedor'}</button>
+        <button type="button" id="mDirCancel" class="bm" style="background:#78716c;padding:8px 14px;font-size:.8rem">Cerrar</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+
+  const pintar = () => {
+    const q = ($('mDirBusq')?.value || '').trim().toLowerCase();
+    const cont = $('mDirLst');
+    if (!cont) return;
+
+    const filtrados = lista.filter(it => !q || `${it.nom} ${it.tel} ${it.ruc} ${it.dir}`.toLowerCase().includes(q));
+    if (!filtrados.length) {
+      cont.innerHTML = `<div style="text-align:center;color:#78716c;padding:20px;font-size:.83rem">No se encontraron ${esCli ? 'clientes' : 'proveedores'}.</div>`;
+      return;
+    }
+
+    cont.innerHTML = filtrados.map((it, idx) => `
+      <div data-seldir="${idx}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border:1.5px solid #e7e5e4;border-left:4px solid ${colorMain};border-radius:10px;margin-bottom:7px;cursor:pointer;background:#fff">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:.86rem;color:#1c1917">${it.nom}</div>
+          <div style="font-size:.74rem;color:#57534e;margin-top:2px">${it.tel ? '📱 ' + it.tel : 'Sin teléfono'}${it.ruc ? ' • RUC: ' + it.ruc : ''}${it.dir ? ' • 📍 ' + it.dir : ''}</div>
+        </div>
+        <span style="font-size:.76rem;font-weight:700;color:${colorMain}">Elegir ›</span>
+      </div>`).join('');
+
+    cont.querySelectorAll('[data-seldir]').forEach(row => {
+      const elegido = filtrados[+row.dataset.seldir];
+      row.onmouseenter = () => { row.style.background = esCli ? '#f0fdf4' : '#f0f9ff'; };
+      row.onmouseleave = () => { row.style.background = '#fff'; };
+      row.onclick = () => {
+        if (esCli) {
+          if ($('cNom')) $('cNom').value = elegido.nom || '';
+          if ($('cTel')) $('cTel').value = elegido.tel || '';
+          if ($('cDir') && elegido.dir) $('cDir').value = elegido.dir;
+        } else {
+          if ($('comProv')) $('comProv').value = elegido.nom || '';
+        }
+        cerrar();
+      };
+    });
+  };
+
+  $('mDirBusq').oninput = pintar;
+  $('mDirClose').onclick = cerrar;
+  $('mDirCancel').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+  $('mDirNuevo').onclick = () => {
+    cerrar();
+    if (esCli) abrirModalNuevoCliente(null);
+    else abrirModalNuevoProveedor(null);
+  };
+
+  pintar();
+  setTimeout(() => $('mDirBusq')?.focus(), 70);
+}
+
+if ($('bBusqCliVta')) $('bBusqCliVta').onclick = () => abrirSelectorDirectorio('cli');
+if ($('bBusqProvCom')) $('bBusqProvCom').onclick = () => abrirSelectorDirectorio('prov');
+
 
 
 function updEst() {
@@ -4459,6 +4560,16 @@ async function iniciarModoReservaPublica(ownerUid) {
       $('resPubLogo').style.display = 'inline-block';
     }
 
+    // Precargar datos guardados en el dispositivo del cliente si ya reservó anteriormente
+    try {
+      const prevCli = JSON.parse(localStorage.getItem('cot_pub_cli') || 'null');
+      if (prevCli) {
+        if ($('resPubCli') && prevCli.cli) $('resPubCli').value = prevCli.cli;
+        if ($('resPubTel') && prevCli.tel) $('resPubTel').value = prevCli.tel;
+        if ($('resPubDir') && prevCli.dir) $('resPubDir').value = prevCli.dir;
+      }
+    } catch (e) {}
+
     const hoy = new Date();
     const maxDias = parseInt(resPubCfg.resDiasMax, 10) || 30;
     const lim = new Date();
@@ -4976,14 +5087,14 @@ async function enviarSolicitudReservaPublica(ownerUid) {
   btn.disabled = true; btn.textContent = '⏳ Enviando solicitud...';
 
   try {
-    const servsArr = [];
+    const servsArr = new Array();
     Object.entries(resPubSelServs).forEach(([idx, cant]) => {
-      const m = (resPubCfg.mats || [])[+idx];
+      const m = (resPubCfg.mats || new Array())[+idx];
       if (m && cant > 0) servsArr.push({ nom: m.nom, cant, ancho: parseInt(m.anc, 10) || 60, alto: parseFloat(m.pre) || 0 });
     });
-    const hersArr = [];
+    const hersArr = new Array();
     Object.entries(resPubSelHers).forEach(([idx, cant]) => {
-      const h = (resPubCfg.hers || [])[+idx];
+      const h = (resPubCfg.hers || new Array())[+idx];
       if (h && cant > 0) hersArr.push({ nom: h.nom, cant, pre: parseFloat(h.pre) || 0 });
     });
 
@@ -5007,6 +5118,13 @@ async function enviarSolicitudReservaPublica(ownerUid) {
     };
 
     await db.collection('users').doc(ownerUid).collection('reservas').add(reservaDoc);
+    try { localStorage.setItem('cot_pub_cli', JSON.stringify({ cli, tel, dir })); } catch (e) {}
+
+
+    // Recordar datos del cliente en su dispositivo para futuras reservas
+    try {
+      localStorage.setItem('cot_pub_cli', JSON.stringify({ cli, tel, dir }));
+    } catch (e) {}
 
     const rngNuevo = extraerRangoMinutos(hora);
     if (rngNuevo && fec) {
@@ -5016,7 +5134,6 @@ async function enviarSolicitudReservaPublica(ownerUid) {
       await db.collection('users').doc(ownerUid).collection('settings').doc('general').set({ bloquesOcupados: nuevosBloques }, { merge: true }).catch(() => {});
       actualizarHorariosPublicos();
     }
-
 
     let msg = `🌿 *SOLICITUD DE RESERVA — ${(resPubCfg.tallNom || 'CENTRO DE BIENESTAR').toUpperCase()}*\n`;
     msg += `👤 *Cliente:* ${cli}\n📞 *Tel:* ${tel}\n📅 *Fecha:* ${fecFmt}\n⏰ *Horario:* ${hora}\n📍 *Modalidad:* ${reservaDoc.mod}\n`;
@@ -5570,17 +5687,22 @@ function renderReservasOwner() {
 
     reservaIdEnCotizador = r.id || null;
 
-    if ($('cNom')) $('cNom').value = r.cli || '';
-    if ($('cTel')) $('cTel').value = r.tel || '';
-    if ($('cDir')) $('cDir').value = r.dir || r.mod || '';
+    const telResDigits = (r.tel || '').replace(/\D/g, '').slice(-8);
+    const cliOficial = (cfg.clientes || new Array()).find(c => {
+      const cDigits = (c.tel || '').replace(/\D/g, '').slice(-8);
+      return telResDigits && cDigits && telResDigits === cDigits;
+    });
+
+    if ($('cNom')) $('cNom').value = cliOficial ? cliOficial.nom : (r.cli || '');
+    if ($('cTel')) $('cTel').value = (cliOficial && cliOficial.tel) ? cliOficial.tel : (r.tel || '');
+    if ($('cDir')) $('cDir').value = r.dir || (cliOficial ? cliOficial.dir : '') || r.mod || '';
     if ($('cMue')) $('cMue').value = `Turno ${r.fec} (${r.hora})`;
     if ($('fle')) $('fle').value = r.viat || 0;
 
-    // Cargar servicios dentro de mods[0].pzas (estructura plana actual)
     mods = [{
       nom: `Turno ${r.fec} (${r.hora})`,
       abierto: true,
-      pzas: (r.servs || []).map(s => ({
+      pzas: (r.servs || new Array()).map(s => ({
         nom: s.nom || '',
         matNom: s.nom || '',
         matIdx: '',
@@ -5590,8 +5712,7 @@ function renderReservasOwner() {
       }))
     }];
 
-    // Cargar productos
-    hers = (r.hers || []).map(h => ({
+    hers = (r.hers || new Array()).map(h => ({
       nom: h.nom || '',
       cant: h.cant || 1,
       pre: h.pre || 0
@@ -5602,7 +5723,6 @@ function renderReservasOwner() {
     calc();
     bloquearCotizador(false);
 
-    // Cargar fecha y horario después de calcular la duración total de los servicios
     if ($('cFecTurno') && r.fecIso) {
       $('cFecTurno').value = r.fecIso;
       if (typeof actualizarHorariosCotizador === 'function') actualizarHorariosCotizador();
@@ -5614,66 +5734,11 @@ function renderReservasOwner() {
       }
     }
 
-    ['secHis','secCom','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
+    ['secDash','secHis','secCli','secCom','secHisCom','secProv','secOrd','secCat','secEst','secCfg','secAdm','secRes','secAge'].forEach(s => $(s)?.classList.add('hd'));
     $('secCot')?.classList.remove('hd');
-    if ($('secSub')) $('secSub').textContent = 'Nuevo Presupuesto';
+    if ($('secSub')) $('secSub').textContent = 'Nueva Venta';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-
-  bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = async () => {
-    const r = reservasOwner[+b.dataset.reswa];
-    if (!r) return;
-
-    let tel = (r.tel || '').replace(/\D/g, '');
-    if (tel.startsWith('0')) tel = '595' + tel.slice(1);
-    else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
-    const msg = `Hola *${r.cli}*, ¡tu turno en *${cfg.tallNom || 'nuestro centro'}* quedó confirmado! ✅\n\n📅 *Fecha:* ${r.fec}\n⏰ *Horario:* ${r.hora}\n📍 *Modalidad:* ${r.mod}\n⏱️ *Duración estimada:* ${fmtDuracion(r.durTot || 0)}\n\n¡Te esperamos! 🌿`;
-    window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
-
-    const updates = {};
-    if (r.estado === 'pendiente' || !r.estado) updates.estado = 'confirmada';
-
-    if (r.fecIso && !r.agendadoGCal) {
-      const detServs = (r.servs || []).map(s => `${s.cant}× ${s.nom}`).join(' • ');
-      const detHers = (r.hers || []).map(h => `${h.cant}× ${h.nom}`).join(' • ');
-      const evId = await agendarEventoGoogleCalendarAuto({
-        titulo: `🌿 ${r.cli} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
-        fecIso: r.fecIso,
-        horaRango: r.hora,
-        ubicacion: r.dir || r.mod || 'En el local',
-        desc: `Cliente: ${r.cli} (${r.tel})\nServicios: ${detServs}${detHers ? '\nProductos: ' + detHers : ''}\nTotal estimado: ${gs(r.total || 0)}`
-      }, true);
-      if (evId) updates.agendadoGCal = true;
-    }
-
-    if (r.id && Object.keys(updates).length) {
-      await db.collection('users').doc(uid).collection('reservas').doc(r.id).update(updates).catch(() => {});
-    }
-  });
-
-  bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = () => {
-    const r = reservasOwner[+b.dataset.rescan];
-    if (!r) return;
-    const motivo = prompt(`Escribe el motivo de cancelación para ${r.cli} (ej: Horario no disponible):`);
-    if (motivo === null) return;
-
-    const motivoLimpio = motivo.trim() || 'Por motivos de agenda';
-
-    let tel = (r.tel || '').replace(/\D/g, '');
-    if (tel.startsWith('0')) tel = '595' + tel.slice(1);
-    else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
-
-    const msg = `Hola *${r.cli}*, te saludamos de *${cfg.tallNom || 'nuestro centro'}*. 🌿\n\nTe avisamos que tu solicitud de turno para el *${r.fec}* a las *${r.hora}* fue cancelada.\n📌 *Motivo:* ${motivoLimpio}\n\nSi deseas reagendar para otro horario, escribinos por aquí. ¡Disculpa las molestias!`;
-    const urlWa = 'https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg);
-
-    db.collection('users').doc(uid).collection('reservas').doc(r.id).update({
-      estado: 'cancelada',
-      motivoCancelacion: motivoLimpio
-    }).catch(() => {});
-
-    window.open(urlWa, '_blank');
-  });
-}
 
 
 if ($('bResetNum')) {
@@ -5867,7 +5932,7 @@ function iniciarAdminLicencias() {
   if (window._timerPresenciaAdmin) clearInterval(window._timerPresenciaAdmin);
   window._timerPresenciaAdmin = setInterval(renderListaLicencias, 30000);
 }
-
+}
 
 renderMods(); calc();
   };
