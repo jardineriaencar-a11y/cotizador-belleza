@@ -3309,7 +3309,7 @@ function comprimirImagenCatalogo(file, maxSide = 360, quality = 0.72) {
 
 function abrirModalServicio(idx) {
   const esNuevo = idx < 0 || !cfg.mats[idx];
-  const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '' } : cfg.mats[idx];
+const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', pub: true } : cfg.mats[idx];
 
   let modal = $('modalServDet');
   if (!modal) {
@@ -3370,6 +3370,12 @@ function abrirModalServicio(idx) {
         <input type="text" id="mServNota" value="${(m.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Contraindicaciones, cabina, preparación...">
       </div>
 
+       <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
+       <input type="checkbox" id="mServPub" ${m.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
+       🌐 Visible en el Catálogo Público para clientes
+       </label>
+
+
       <div style="display:flex;gap:8px;justify-content:space-between">
         ${!esNuevo && cfg.mats.length > 1 ? `<button type="button" id="mServDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>` : '<span></span>'}
         <div style="display:flex;gap:8px">
@@ -3423,7 +3429,8 @@ function abrirModalServicio(idx) {
       catId: $('mServCat').value || '',
       pre: Math.round(parseFloat($('mServPre').value) || 0),
       anc: parseInt($('mServDur').value, 10) || 60,
-      nota: $('mServNota').value.trim()
+      nota: $('mServNota').value.trim(),
+      pub: $('mServPub')?.checked !== false
     };
 
     if (esNuevo) cfg.mats.push(objServ);
@@ -3440,7 +3447,7 @@ function abrirModalServicio(idx) {
 
 function abrirModalProducto(idx) {
   const esNuevo = idx < 0 || !cfg.hers[idx];
-  const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, stockMin: 2, catId: '', img: '', nota: '' } : cfg.hers[idx];
+const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, stockMin: 2, catId: '', img: '', nota: '', pub: true } : cfg.hers[idx];
 
   let modal = $('modalProdDet');
   if (!modal) {
@@ -3527,6 +3534,12 @@ function abrirModalProducto(idx) {
         <input type="text" id="mProdNota" value="${(h.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Proveedor, presentación, uso recomendado...">
       </div>
 
+       <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
+      <input type="checkbox" id="mProdPub" ${h.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
+      🌐 Visible en el Catálogo Público para clientes
+       </label>
+
+
       <div style="display:flex;gap:8px;justify-content:space-between">
         ${!esNuevo ? `<button type="button" id="mProdDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>` : '<span></span>'}
         <div style="display:flex;gap:8px">
@@ -3595,7 +3608,8 @@ function abrirModalProducto(idx) {
       pre: Math.round(parseFloat($('mProdPre').value) || 0),
       stock: parseFloat($('mProdStock').value) || 0,
       stockMin: parseFloat($('mProdStockMin').value) || 0,
-      nota: $('mProdNota').value.trim()
+      nota: $('mProdNota').value.trim(),
+      pub: $('mProdPub')?.checked !== false
     };
 
     if (esNuevo) cfg.hers.push(objProd);
@@ -3659,6 +3673,7 @@ function renderCfgLists() {
           <span style="color:#065f46;font-weight:700">${gs(m.pre || 0)}</span>
           <span style="background:#ecfdf5;color:#047857;padding:1px 7px;border-radius:99px;font-weight:700">⏱️ ${durMin} min</span>
           ${rutaCat ? `<span style="color:#0369a1;font-weight:600">🏷️ ${rutaCat}</span>` : ''}
+          ${m.pub === false ? `<span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:99px;font-weight:700">🙈 Oculto en web</span>` : ''}
         </div>
       </div>
       <span style="font-size:.78rem;color:#047857;font-weight:700;white-space:nowrap">✏️ Editar ›</span>
@@ -3717,6 +3732,7 @@ function renderCfgLists() {
           <span style="color:#065f46;font-weight:700">${gs(h.pre || 0)}</span>
           <span style="background:${bgStock};color:${colorStock};padding:1px 7px;border-radius:99px;font-weight:700">Stock: ${stockActual}</span>
           ${rutaCat ? `<span style="color:#0369a1;font-weight:600">🏷️ ${rutaCat}</span>` : ''}
+          ${h.pub === false ? `<span style="background:#fee2e2;color:#991b1b;padding:1px 6px;border-radius:99px;font-weight:700">🙈 Oculto en web</span>` : ''}
         </div>
       </div>
       <span style="font-size:.78rem;color:#047857;font-weight:700;white-space:nowrap">✏️ Editar ›</span>
@@ -4603,6 +4619,7 @@ function renderCatalogoPublico() {
   const idsPubS = fCatPubS ? obtenerDescendientesCat(fCatPubS, resPubCfg.cats) : null;
 
   (resPubCfg.mats || new Array()).forEach((m, idx) => {
+    if (m.pub === false) return;
     if (idsPubS && !idsPubS.includes(m.catId || '')) return;
     const cant = resPubSelServs[idx] || 0;
     const dur = parseInt(m.anc, 10) || 60;
@@ -4668,6 +4685,7 @@ function renderCatalogoPublico() {
   const idsPubH = fCatPubH ? obtenerDescendientesCat(fCatPubH, resPubCfg.cats) : null;
 
   listaH.forEach((h, idx) => {
+    if (h.pub === false) return;
     if (idsPubH && !idsPubH.includes(h.catId || '')) return;
     const cant = resPubSelHers[idx] || 0;
     const preTxt = mostrarPre ? gs(h.pre || 0) : 'Consultar';
