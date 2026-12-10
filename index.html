@@ -3428,6 +3428,117 @@ async function exportarSeccionActual(secKey, formato) {
   }
 }
 
+function abrirModalExportarCatalogo(tipo) {
+  const esServ = tipo === 'servs';
+  let modal = $('modalExpCat');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalExpCat';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.56);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  const catActual = esServ ? ($('filtroCatMat')?.value || '') : ($('filtroCatHer')?.value || '');
+  const nomCatActual = catActual === '__SIN__'
+    ? 'Sin clasificación'
+    : (catActual ? (obtenerRutaCat(catActual, cfg.cats) || 'Filtrada') : 'Todas las clasificaciones');
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:410px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#065f46;font-size:1.02rem">📤 Exportar ${esServ ? 'Catálogo de Servicios' : 'Inventario de Productos'}</h3>
+        <button type="button" id="mExpCatClose" class="bm bdel" style="padding:4px 9px">✕</button>
+      </div>
+
+      <div style="background:#f0fdf4;border:1px solid #a7f3d0;border-radius:9px;padding:9px 11px;font-size:.79rem;color:#065f46;margin-bottom:12px">
+        🏷️ <strong>Filtro aplicado:</strong> ${nomCatActual}<br>
+        <span style="color:#57534e;font-size:.75rem">Se exportarán los ítems que coinciden con tu filtro y búsqueda actual.</span>
+      </div>
+
+      ${!esServ ? `
+        <label style="display:flex;align-items:center;gap:8px;background:#fffbeb;border:1px solid #fde68a;padding:7px 10px;border-radius:8px;margin-bottom:12px;font-size:.78rem;color:#92400e;font-weight:700;cursor:pointer">
+          <input type="checkbox" id="mExpSoloBajo" style="width:16px;height:16px;accent-color:#d97706;margin:0">
+          ⚠️ Exportar solo productos con Stock Bajo o Agotado
+        </label>
+      ` : ''}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <button type="button" id="mExpCatExcel" class="bm" style="background:#15803d;padding:10px;font-size:.82rem">📊 Excel (.csv)</button>
+        <button type="button" id="mExpCatPdf" class="bm" style="background:#b91c1c;padding:10px;font-size:.82rem">📄 Reporte PDF</button>
+      </div>
+
+      <button type="button" id="mExpCatCancel" class="bm" style="background:#78716c;width:100%;padding:8px;font-size:.8rem">Cerrar</button>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+  $('mExpCatClose').onclick = cerrar;
+  $('mExpCatCancel').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+
+  const ejecutar = (formato) => {
+    const q = (esServ ? ($('busqMat')?.value || '') : ($('busqHer')?.value || '')).trim().toLowerCase();
+    const idsPerm = (catActual && catActual !== '__SIN__') ? obtenerDescendientesCat(catActual, cfg.cats) : null;
+    const soloBajo = !esServ && $('mExpSoloBajo')?.checked;
+
+    if (esServ) {
+      const lista = (cfg.mats || new Array()).filter(m => {
+        if (q && !(m.nom || '').toLowerCase().includes(q)) return false;
+        if (catActual === '__SIN__' && (m.catId || '')) return false;
+        if (idsPerm && !idsPerm.includes(m.catId || '')) return false;
+        return true;
+      });
+      const cols = ['Servicio / Tratamiento', 'Clasificación', 'Duración (min)', 'Precio Venta (Gs.)', 'Catálogo Público'];
+      const rows = lista.map(m => [
+        m.nom || '',
+        obtenerRutaCat(m.catId, cfg.cats) || 'Sin clasificación',
+        parseInt(m.anc, 10) || 60,
+        Math.round(parseFloat(m.pre) || 0),
+        m.pub === false ? 'Oculto' : 'Visible'
+      ]);
+      cerrar();
+      if (formato === 'excel') return descargarTablaCSV('Catalogo_Servicios', cols, rows);
+      const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px">${i === 3 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:700;font-size:12px;margin-top:8px;color:#065f46">Total servicios listados: ${rows.length}</div>`;
+      return descargarReporteHTMLPDF('Catalogo_Servicios', '💆 Listado de Servicios y Tarifas', `Filtro: ${nomCatActual}`, tbl);
+    } else {
+      const lista = (cfg.hers || new Array()).filter(h => {
+        if (q && !(h.nom || '').toLowerCase().includes(q)) return false;
+        if (catActual === '__SIN__' && (h.catId || '')) return false;
+        if (idsPerm && !idsPerm.includes(h.catId || '')) return false;
+        if (soloBajo) {
+          const st = parseFloat(h.stock) || 0;
+          const min = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
+          if (st > min) return false;
+        }
+        return true;
+      });
+      const cols = ['Producto', 'Clasificación', 'Costo Prom. (Gs.)', 'Precio Venta (Gs.)', 'Stock', 'Mínimo', 'Valorizado (Gs.)'];
+      const rows = lista.map(h => {
+        const st = parseFloat(h.stock) || 0;
+        const cp = Math.round(parseFloat(h.costoProm) || parseFloat(h.costoUlt) || 0);
+        const min = h.stockMin !== undefined ? (parseFloat(h.stockMin) || 0) : 2;
+        return [
+          h.nom || '',
+          obtenerRutaCat(h.catId, cfg.cats) || 'Sin clasificación',
+          cp,
+          Math.round(parseFloat(h.pre) || 0),
+          st,
+          min,
+          Math.round(st * cp)
+        ];
+      });
+      cerrar();
+      if (formato === 'excel') return descargarTablaCSV(soloBajo ? 'Productos_Stock_Bajo' : 'Inventario_Productos', cols, rows);
+      const totVal = rows.reduce((s, r) => s + Number(r[6]), 0);
+      const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#047857;color:#fff">${cols.map(h => `<th style="padding:5px;text-align:left;font-size:10.5px">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px;font-size:10.5px">${(i === 2 || i === 3 || i === 6) ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:800;font-size:12.5px;margin-top:8px;color:#065f46">VALORIZADO TOTAL INVENTARIO (AL COSTO): ${gs(totVal)}</div>`;
+      return descargarReporteHTMLPDF(soloBajo ? 'Productos_Stock_Bajo' : 'Inventario_Productos', soloBajo ? '⚠️ Reporte de Productos con Stock Bajo' : '🧴 Inventario y Valorizado de Productos', `Filtro: ${nomCatActual}`, tbl);
+    }
+  };
+
+  $('mExpCatExcel').onclick = () => ejecutar('excel');
+  $('mExpCatPdf').onclick = () => ejecutar('pdf');
+}
+
 
 function updEst() {
   inyectarBotonesFiltroSecciones();
@@ -3778,19 +3889,29 @@ function renderGestorClasificaciones(tipo, contenedorId) {
   const host = $(contenedorId);
   if (!host) return;
 
-  const btnId = `btnOpenCats_${tipo}`;
-  let btn = $(btnId);
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = btnId;
-    btn.className = 'bm';
-    btn.style.cssText = 'background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;width:100%;padding:8px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:.81rem';
-    host.parentElement.insertBefore(btn, host);
+  const wrapId = `barTopCats_${tipo}`;
+  let bar = $(wrapId);
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = wrapId;
+    bar.style.cssText = 'display:grid;grid-template-columns:1.4fr .8fr;gap:6px;margin-bottom:8px';
+    host.parentElement.insertBefore(bar, host);
+    bar.innerHTML = `
+      <button type="button" id="btnOpenCats_${tipo}" class="bm" style="background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:.8rem"></button>
+      <button type="button" id="btnExpCats_${tipo}" class="bm" style="background:#0369a1;color:#fff;padding:8px 10px;font-size:.8rem">📤 Exportar</button>
+    `;
   }
+
   const cant = cfg.cats.filter(c => c.tipo === tipo).length;
-  btn.innerHTML = `<span>🗂️ Gestionar Clasificaciones y Subclasificaciones (${cant})</span><span style="font-weight:800">Abrir ventana ›</span>`;
-  btn.onclick = () => abrirModalClasificaciones(tipo);
+  const btnCats = $(`btnOpenCats_${tipo}`);
+  if (btnCats) {
+    btnCats.innerHTML = `<span>🗂️ Clasificaciones (${cant})</span><span style="font-weight:800">Abrir ›</span>`;
+    btnCats.onclick = () => abrirModalClasificaciones(tipo);
+  }
+  const btnExp = $(`btnExpCats_${tipo}`);
+  if (btnExp) {
+    btnExp.onclick = () => abrirModalExportarCatalogo(tipo);
+  }
 }
 
 function comprimirImagenCatalogo(file, maxSide = 360, quality = 0.72) {
