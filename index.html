@@ -215,13 +215,10 @@
           </select>
         </div>
 
-          <div class="row2">
-            <div style="display:flex;gap:5px;align-items:center">
-              <input type="text" id="cNom" placeholder="Nombre del cliente" style="flex:1;min-width:0">
-              <button type="button" id="bBusqCliVta" class="bm" title="Buscar cliente guardado" style="background:#065f46;padding:9px 11px;flex-shrink:0">🔍</button>
-            </div>
-            <input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)">
-          </div>
+       <div class="row2">
+         <div><label>Tu Nombre *</label><input type="text" id="resPubCli" placeholder="Nombre y Apellido"></div>
+         <div><label>Tu WhatsApp *</label><input type="tel" id="resPubTel" placeholder="Ej: 0981 123 456"></div>
+       </div>
         <div class="fg" id="resPubDirWrap" style="display:none">
           <label>Dirección para servicio a domicilio *</label>
           <input type="text" id="resPubDir" placeholder="Barrio, calle y referencia">
@@ -387,10 +384,13 @@
               <span id="badgeNumCot" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.82rem">Venta N° 0001</span>
             </div>
           </div>
-          <div class="row2">
-            <input type="text" id="cNom" placeholder="Nombre del cliente">
-            <input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)">
-          </div>
+       <div class="row2">
+         <div style="display:flex;gap:5px;align-items:center">
+           <input type="text" id="cNom" placeholder="Nombre del cliente" style="flex:1;min-width:0">
+           <button type="button" id="bBusqCliVta" class="bm" title="Buscar cliente guardado" style="background:#065f46;padding:9px 11px;flex-shrink:0">🔍</button>
+         </div>
+         <input type="tel" id="cTel" placeholder="WhatsApp (Ej: 0981...)">
+       </div>
           <div class="fg" style="margin-bottom:8px">
             <input type="text" id="cDir" placeholder="Dirección o lugar (Ej: En el local / Barrio, calle...)">
           </div>
