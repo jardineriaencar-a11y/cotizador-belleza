@@ -1044,10 +1044,14 @@ if (reservaOwnerUid) {
 if ($('bOutNoAuth')) $('bOutNoAuth').onclick = () => auth.signOut();
 
 function iniciarDatos() {
-  db.collection('users').doc(uid).collection('settings').doc('general').onSnapshot(doc => {
+  db.collection('users').doc(uid).collection('settings').doc('general').onSnapshot(async doc => {
     if (doc.exists) cfg = Object.assign(cfg, doc.data());
     else db.collection('users').doc(uid).collection('settings').doc('general').set(cfg);
     aplicarCfgUI();
+    if (typeof cargarYLimpiarMediaCatalogo === 'function') {
+      await cargarYLimpiarMediaCatalogo(uid, cfg.mats, cfg.hers, true);
+      if (typeof renderCfgLists === 'function') renderCfgLists();
+    }
     if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof renderClientes === 'function') renderClientes();
     if (typeof renderProveedores === 'function') renderProveedores();
@@ -1067,39 +1071,6 @@ function iniciarDatos() {
   });
   cargarReservasOwner();
 }
-
-window.exportarExcelCSV = function() {
-  if (!cots || !cots.length) {
-    alert('Aún no tienes presupuestos guardados para exportar.');
-    return;
-  }
-  const sep = ';'; // Punto y coma para que Excel en español separe columnas automáticamente
-  const encabezados = ['Fecha', 'Cliente', 'Telefono', 'Mueble / Proyecto', 'Horas Taller', 'Flete (Gs)', 'Total Presupuesto (Gs)', 'Estado'];
-  const filas = cots.map(it => {
-    const limpiar = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-    const totNum = String(it.tot || '0').replace(/\D/g, '') || '0';
-    return [
-      limpiar(it.fec),
-      limpiar(it.cli),
-      limpiar(it.tel),
-      limpiar(it.mue),
-      it.hrs || 0,
-      it.fle || 0,
-      totNum,
-      limpiar(it.pagado ? 'PAGADO' : 'PENDIENTE')
-    ].join(sep);
-  });
-
-  const csvContent = '\uFEFF' + [encabezados.join(sep), ...filas].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const fechaHoy = new Date().toLocaleDateString('es-PY').replace(/\//g, '-');
-  a.href = url;
-  a.download = `Presupuestos_Taller_${fechaHoy}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-};
 
 window.descargarManualUsuarioPDF = async function() {
   const btn = $('bDescargarManualPdf');
@@ -1522,7 +1493,6 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
   modal.style.display = 'flex';
   const cerrar = () => { modal.style.display = 'none'; };
 
-  // Obtener cantidad actual en la lista destino para sumar/restar en la misma línea
   const getCantidadActual = (nom) => {
     const key = (nom || '').trim().toLowerCase();
     if (esCompra) {
@@ -1604,6 +1574,7 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
       const cantAct = getCantidadActual(it.nom);
       const bordeCard = cantAct > 0 ? '2px solid #10b981' : '1.5px solid #e7e5e4';
       const bgCard = cantAct > 0 ? '#f0fdf4' : '#fff';
+      const imgSrc = obtenerImgItem(it);
 
       const controlesHtml = cantAct > 0
         ? `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -1616,7 +1587,7 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
       if (esServ) {
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:${bordeCard};border-left:4px solid #065f46;border-radius:10px;margin-bottom:7px;background:${bgCard}">
-            ${it.img ? `<img src="${it.img}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
+            ${imgSrc ? `<img src="${imgSrc}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
             <div style="flex:1;min-width:0">
               <div style="font-weight:700;font-size:.86rem;color:#1c1917">${it.nom}</div>
               <div style="font-size:.75rem;color:#047857;margin-top:2px">⏱️ ${it.anc || 60} min • <strong>${gs(it.pre || 0)}</strong>${rutaCat ? ` • <span style="color:#0369a1">🏷️ ${rutaCat}</span>` : ''}</div>
@@ -1631,7 +1602,7 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
           : `<strong style="color:#065f46">${gs(it.pre || 0)}</strong>`;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:${bordeCard};border-left:4px solid ${colorMain};border-radius:10px;margin-bottom:7px;background:${bgCard}">
-            ${it.img ? `<img src="${it.img}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
+            ${imgSrc ? `<img src="${imgSrc}" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">` : ''}
             <div style="flex:1;min-width:0">
               <div style="font-weight:700;font-size:.86rem;color:#1c1917">${it.nom}</div>
               <div style="font-size:.75rem;color:#57534e;margin-top:2px">
@@ -1677,12 +1648,13 @@ function abrirBuscadorAvanzadoCatalogo(tipo) {
       hers.push({ nom: '', cant: 1, pre: 0 });
       renderHers();
       calc();
-  }
-    cerrar();
-    };
-    pintarResultados();
-  setTimeout(() => $('mBusqTxt')?.focus(), 70);
+ }
+   cerrar();
+   };
+   pintarResultados();
+   setTimeout(() => $('mBusqTxt')?.focus(), 70);
 }
+
 
 
 if ($('bAddServSimple')) $('bAddServSimple').onclick = () => abrirBuscadorAvanzadoCatalogo('servs');
@@ -3471,10 +3443,63 @@ function comprimirImagenCatalogo(file, maxSide = 360, quality = 0.72) {
   });
 }
 
+var mediaCache = {};
+
+function asegurarItemId(it, prefijo) {
+  if (!it.id) it.id = prefijo + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+  return it.id;
+}
+
+function obtenerImgItem(it) {
+  if (!it) return '';
+  if (it.id && mediaCache[it.id]) return mediaCache[it.id];
+  return it.img || '';
+}
+
+async function guardarImgItemSeparada(targetUid, itemId, base64Img) {
+  if (!targetUid || !itemId) return;
+  if (base64Img) {
+    mediaCache[itemId] = base64Img;
+    await db.collection('users').doc(targetUid).collection('media').doc(itemId).set({ img: base64Img }).catch(() => {});
+  } else {
+    delete mediaCache[itemId];
+    await db.collection('users').doc(targetUid).collection('media').doc(itemId).delete().catch(() => {});
+  }
+}
+
+async function cargarYLimpiarMediaCatalogo(targetUid, listaMats, listaHers, esDueno = false) {
+  if (!targetUid) return;
+  let huboMigracion = false;
+
+  const procesarLista = async (lista, pref) => {
+    for (const it of (lista || new Array())) {
+      const id = asegurarItemId(it, pref);
+      if (it.img && it.img.startsWith('data:image')) {
+        await guardarImgItemSeparada(targetUid, id, it.img);
+        delete it.img;
+        it.hasImg = true;
+        huboMigracion = true;
+      } else if (it.hasImg && !mediaCache[id]) {
+        const snap = await db.collection('users').doc(targetUid).collection('media').doc(id).get().catch(() => null);
+        if (snap && snap.exists && snap.data().img) {
+          mediaCache[id] = snap.data().img;
+        }
+      }
+    }
+  };
+
+  await procesarLista(listaMats, 'srv');
+  await procesarLista(listaHers, 'prd');
+
+  if (esDueno && huboMigracion) {
+    await db.collection('users').doc(targetUid).collection('settings').doc('general').set(cfg).catch(() => {});
+  }
+}
+
 
 function abrirModalServicio(idx) {
   const esNuevo = idx < 0 || !cfg.mats[idx];
-const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', pub: true } : cfg.mats[idx];
+  const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', pub: true } : cfg.mats[idx];
 
   let modal = $('modalServDet');
   if (!modal) {
@@ -3484,7 +3509,7 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
     document.body.appendChild(modal);
   }
 
-  let imgTemp = m.img || '';
+  let imgTemp = obtenerImgItem(m);
   const preSesion = esNuevo ? '' : Math.round(parseFloat(m.pre) || 0);
   const durMin = parseInt(m.anc, 10) || 60;
 
@@ -3535,11 +3560,10 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
         <input type="text" id="mServNota" value="${(m.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Contraindicaciones, cabina, preparación...">
       </div>
 
-       <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
-       <input type="checkbox" id="mServPub" ${m.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
-       🌐 Visible en el Catálogo Público para clientes
-       </label>
-
+      <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
+        <input type="checkbox" id="mServPub" ${m.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
+        🌐 Visible en el Catálogo Público para clientes
+      </label>
 
       <div style="display:flex;gap:8px;justify-content:space-between">
         ${!esNuevo && cfg.mats.length > 1 ? `<button type="button" id="mServDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>` : '<span></span>'}
@@ -3576,10 +3600,11 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
   if ($('mServDel')) {
     $('mServDel').onclick = async () => {
       if (!confirm(`¿Eliminar el servicio "${m.nom}" del catálogo?`)) return;
+      if (m.id) await guardarImgItemSeparada(uid, m.id, '');
       cfg.mats.splice(idx, 1);
       renderCfgLists();
       cerrar();
-      if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+      if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg).catch(() => {});
     };
   }
 
@@ -3587,16 +3612,21 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
     const nomNuevo = $('mServNom').value.trim();
     if (!nomNuevo) { alert('El nombre del servicio no puede quedar vacío.'); return; }
 
+    const itemId = asegurarItemId(esNuevo ? {} : cfg.mats[idx], 'srv');
+    await guardarImgItemSeparada(uid, itemId, imgTemp);
+
     const objServ = {
       ...(esNuevo ? {} : cfg.mats[idx]),
+      id: itemId,
       nom: nomNuevo,
-      img: imgTemp,
+      hasImg: !!imgTemp,
       catId: $('mServCat').value || '',
       pre: Math.round(parseFloat($('mServPre').value) || 0),
       anc: parseInt($('mServDur').value, 10) || 60,
       nota: $('mServNota').value.trim(),
       pub: $('mServPub')?.checked !== false
     };
+    delete objServ.img;
 
     if (esNuevo) cfg.mats.push(objServ);
     else cfg.mats[idx] = objServ;
@@ -3604,7 +3634,7 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
     renderCfgLists();
     cerrar();
     if (uid) {
-      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg).catch(e => alert('Error al guardar: ' + e.message));
     }
   };
 }
@@ -3612,7 +3642,7 @@ const m = esNuevo ? { nom: '', pre: '', anc: 60, catId: '', img: '', nota: '', p
 
 function abrirModalProducto(idx) {
   const esNuevo = idx < 0 || !cfg.hers[idx];
-const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, stockMin: 2, catId: '', img: '', nota: '', pub: true } : cfg.hers[idx];
+  const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, stockMin: 2, catId: '', img: '', nota: '', pub: true } : cfg.hers[idx];
 
   let modal = $('modalProdDet');
   if (!modal) {
@@ -3622,7 +3652,7 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
     document.body.appendChild(modal);
   }
 
-  let imgTemp = h.img || '';
+  let imgTemp = obtenerImgItem(h);
   const costoUlt = esNuevo ? '' : Math.round(parseFloat(h.costoUlt) || 0);
   const costoProm = esNuevo ? '' : Math.round(parseFloat(h.costoProm) || 0);
   const preVenta = esNuevo ? '' : Math.round(parseFloat(h.pre) || 0);
@@ -3699,11 +3729,10 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
         <input type="text" id="mProdNota" value="${(h.nota || '').replace(/"/g, '&quot;')}" placeholder="Ej: Proveedor, presentación, uso recomendado...">
       </div>
 
-       <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
-      <input type="checkbox" id="mProdPub" ${h.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
-      🌐 Visible en el Catálogo Público para clientes
-       </label>
-
+      <label style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 10px;border-radius:9px;margin-bottom:14px;cursor:pointer;font-size:.8rem;color:#065f46;font-weight:700">
+        <input type="checkbox" id="mProdPub" ${h.pub !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:#065f46;margin:0">
+        🌐 Visible en el Catálogo Público para clientes
+      </label>
 
       <div style="display:flex;gap:8px;justify-content:space-between">
         ${!esNuevo ? `<button type="button" id="mProdDel" class="bm bdel" style="padding:9px 12px">🗑️ Eliminar</button>` : '<span></span>'}
@@ -3751,11 +3780,12 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
   if ($('mProdDel')) {
     $('mProdDel').onclick = async () => {
       if (!confirm(`¿Eliminar el producto "${h.nom}" del catálogo?`)) return;
+      if (h.id) await guardarImgItemSeparada(uid, h.id, '');
       cfg.hers.splice(idx, 1);
       renderCfgLists();
       if (typeof renderDashboard === 'function') renderDashboard();
       cerrar();
-      if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+      if (uid) await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg).catch(() => {});
     };
   }
 
@@ -3763,10 +3793,14 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
     const nomNuevo = $('mProdNom').value.trim();
     if (!nomNuevo) { alert('El nombre del producto no puede quedar vacío.'); return; }
 
+    const itemId = asegurarItemId(esNuevo ? {} : cfg.hers[idx], 'prd');
+    await guardarImgItemSeparada(uid, itemId, imgTemp);
+
     const objProd = {
       ...(esNuevo ? {} : cfg.hers[idx]),
+      id: itemId,
       nom: nomNuevo,
-      img: imgTemp,
+      hasImg: !!imgTemp,
       catId: $('mProdCat').value || '',
       costoUlt: Math.round(parseFloat($('mProdCostoUlt').value) || 0),
       costoProm: Math.round(parseFloat($('mProdCostoProm').value) || 0),
@@ -3776,6 +3810,7 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
       nota: $('mProdNota').value.trim(),
       pub: $('mProdPub')?.checked !== false
     };
+    delete objProd.img;
 
     if (esNuevo) cfg.hers.push(objProd);
     else cfg.hers[idx] = objProd;
@@ -3784,7 +3819,7 @@ const h = esNuevo ? { nom: '', pre: '', costoUlt: 0, costoProm: 0, stock: 0, sto
     if (typeof renderDashboard === 'function') renderDashboard();
     cerrar();
     if (uid) {
-      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg, { merge: true }).catch(() => {});
+      await db.collection('users').doc(uid).collection('settings').doc('general').set(cfg).catch(e => alert('Error al guardar: ' + e.message));
     }
   };
 }
@@ -3825,6 +3860,7 @@ function renderCfgLists() {
 
     const durMin = parseInt(m.anc, 10) || 60;
     const rutaCat = obtenerRutaCat(m.catId, cfg.cats);
+    const imgSrc = obtenerImgItem(m);
 
     const r = document.createElement('div');
     r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:.15s';
@@ -3832,7 +3868,7 @@ function renderCfgLists() {
     r.onmouseleave = () => { r.style.background = '#fff'; r.style.borderColor = '#e7e5e4'; r.style.borderLeftColor = '#065f46'; };
 
     r.innerHTML = `
-      ${m.img ? `<img src="${m.img}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #a7f3d0">` : ''}
+      ${imgSrc ? `<img src="${imgSrc}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #a7f3d0">` : ''}
       <div style="flex:1;min-width:0">
         <div style="font-weight:700;font-size:.86rem;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.nom}</div>
         <div style="font-size:.74rem;color:#57534e;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -3885,6 +3921,7 @@ function renderCfgLists() {
     const rutaCat = obtenerRutaCat(h.catId, cfg.cats);
     const colorStock = esBajo ? '#dc2626' : '#065f46';
     const bgStock = esBajo ? '#fee2e2' : '#dcfce7';
+    const imgSrc = obtenerImgItem(h);
 
     const r = document.createElement('div');
     r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1.5px solid #e7e5e4;border-left:4px solid #065f46;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;transition:.15s';
@@ -3892,7 +3929,7 @@ function renderCfgLists() {
     r.onmouseleave = () => { r.style.background = '#fff'; r.style.borderColor = '#e7e5e4'; r.style.borderLeftColor = '#065f46'; };
 
     r.innerHTML = `
-      ${h.img ? `<img src="${h.img}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #a7f3d0">` : ''}
+      ${imgSrc ? `<img src="${imgSrc}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid #a7f3d0">` : ''}
       <div style="flex:1;min-width:0">
         <div style="font-weight:700;font-size:.86rem;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.nom}</div>
         <div style="font-size:.74rem;color:#57534e;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -4643,6 +4680,10 @@ async function iniciarModoReservaPublica(ownerUid) {
     $('resPubFec').min = fmtIso(hoy);
     $('resPubFec').max = fmtIso(lim);
 
+    if (typeof cargarYLimpiarMediaCatalogo === 'function') {
+      await cargarYLimpiarMediaCatalogo(ownerUid, resPubCfg.mats, resPubCfg.hers, false);
+    }
+
     renderCatalogoPublico();
     actualizarResumenPublico();
 
@@ -4801,10 +4842,11 @@ function renderCatalogoPublico() {
     const cant = resPubSelServs[idx] || 0;
     const dur = parseInt(m.anc, 10) || 60;
     const preTxt = mostrarPre ? gs(m.pre || 0) : 'Consultar';
+    const imgSrc = obtenerImgItem(m);
     const card = document.createElement('div');
     card.style.cssText = `background:#fff;border:1.5px solid ${cant > 0 ? '#10b981' : '#e7e5e4'};border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px`;
     card.innerHTML = `
-      ${m.img ? `<img src="${m.img}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid #d6d3d1">` : ''}
+      ${imgSrc ? `<img src="${imgSrc}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid #d6d3d1">` : ''}
       <div style="flex:1">
         <div style="font-weight:700;font-size:.88rem;color:#1c1917">${m.nom}</div>
         <div style="font-size:.76rem;color:#047857;margin-top:2px">⏱️ ${dur} min • <strong>${preTxt}</strong></div>
@@ -4866,10 +4908,11 @@ function renderCatalogoPublico() {
     if (idsPubH && !idsPubH.includes(h.catId || '')) return;
     const cant = resPubSelHers[idx] || 0;
     const preTxt = mostrarPre ? gs(h.pre || 0) : 'Consultar';
+    const imgSrc = obtenerImgItem(h);
     const card = document.createElement('div');
     card.style.cssText = `background:#fff;border:1.5px solid ${cant > 0 ? '#10b981' : '#e7e5e4'};border-radius:10px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px`;
     card.innerHTML = `
-      ${h.img ? `<img src="${h.img}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid #d6d3d1">` : ''}
+      ${imgSrc ? `<img src="${imgSrc}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid #d6d3d1">` : ''}
       <div style="flex:1">
         <div style="font-weight:600;font-size:.85rem;color:#292524">${h.nom}</div>
         <div style="font-size:.75rem;color:#57534e"><strong>${preTxt}</strong></div>
