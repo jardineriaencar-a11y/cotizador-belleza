@@ -549,28 +549,71 @@
     <!-- 2. NUEVA COMPRA -->
     <div id="secCom" class="cot-grid-pc hd">
       <div class="cot-col-izq">
-        <div class="box">
+                <div class="box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <label style="margin:0">Datos del Proveedor y Compra</label>
+            <label style="margin:0">Datos Fiscales del Proveedor y Comprobante</label>
             <select id="comCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
               <option value="contado">💵 Contado</option>
               <option value="credito">📝 Crédito Proveedor</option>
             </select>
           </div>
-          <div class="row2" style="margin-bottom:0">
+
+          <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-bottom:8px">
             <div>
-              <label style="font-size:.75rem;color:#065f46">🚚 Proveedor (Opcional)</label>
+              <label style="font-size:.74rem;color:#065f46">🚚 Razón Social o Nombre y Apellido</label>
               <div style="display:flex;gap:5px;align-items:center">
-                <input type="text" id="comProv" placeholder="Ej: Distribuidora Estética PY" style="flex:1;min-width:0">
+                <input type="text" id="comProv" placeholder="Ej: Distribuidora Estética S.A." style="flex:1;min-width:0">
                 <button type="button" id="bBusqProvCom" class="bm" title="Buscar proveedor guardado" style="background:#0369a1;padding:9px 11px;flex-shrink:0">🔍</button>
               </div>
             </div>
             <div>
-              <label style="font-size:.75rem;color:#065f46">📅 Fecha de Compra</label>
-              <input type="date" id="comFec">
+              <label style="font-size:.74rem;color:#065f46">🪪 RUC y DV</label>
+              <div style="display:grid;grid-template-columns:1fr 48px;gap:4px">
+                <input type="text" id="comRuc" placeholder="80012345" style="min-width:0">
+                <input type="text" id="comDv" placeholder="DV" maxlength="2" style="text-align:center;padding:8px 4px">
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-bottom:8px">
+            <div>
+              <label style="font-size:.74rem;color:#065f46">📄 Denominación del Documento</label>
+              <select id="comDocTipo" style="padding:8px 6px;font-size:.81rem">
+                <option value="Factura Electrónica">Factura Electrónica</option>
+                <option value="Factura Preimpresa">Factura Preimpresa</option>
+                <option value="Auto-factura">Auto-factura</option>
+                <option value="Boleta / Recibo">Boleta / Recibo</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:.74rem;color:#065f46">🔢 N° de Timbrado</label>
+              <input type="text" id="comTimbrado" placeholder="Ej: 16543210" maxlength="10">
+            </div>
+            <div>
+              <label style="font-size:.74rem;color:#065f46">📆 Inicio Vigencia Timbrado</label>
+              <input type="date" id="comVigencia">
+            </div>
+          </div>
+
+          <div class="row2" style="margin-bottom:0">
+            <div>
+              <label style="font-size:.74rem;color:#065f46">🧾 Estab. - Pto. Exp. - N° Documento</label>
+              <div style="display:grid;grid-template-columns:56px 56px 1fr;gap:4px">
+                <input type="text" id="comEstab" placeholder="001" maxlength="3" style="text-align:center;padding:8px 4px">
+                <input type="text" id="comPtoExp" placeholder="001" maxlength="3" style="text-align:center;padding:8px 4px">
+                <input type="text" id="comNumDoc" placeholder="0001234" maxlength="10" style="min-width:0">
+              </div>
+            </div>
+            <div>
+              <label style="font-size:.74rem;color:#065f46">📅 Fecha y ⏰ Hora de Emisión</label>
+              <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:4px">
+                <input type="date" id="comFec" style="min-width:0;padding:8px 6px">
+                <input type="time" id="comHora" style="min-width:0;padding:8px 6px">
+              </div>
             </div>
           </div>
         </div>
+
 
         <div class="pl" style="background:#f0fdf4;border-color:#10b981">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -2342,14 +2385,18 @@ function renderComs() {
          </div>`
       : `<div>📅 ${m.fec} | Cant: ${m.can} × ${gs(m.pru)}</div>`;
 
-    const provTag = m.prov ? `<span style="color:#0369a1;font-weight:700"> • 🚚 ${m.prov}</span>` : '';
+    const provTag = m.prov ? `<span style="color:#0369a1;font-weight:700"> • 🚚 ${m.prov}${m.ruc ? ` (RUC: ${m.ruc})` : ''}</span>` : (m.ruc ? `<span style="color:#0369a1;font-weight:700"> • RUC: ${m.ruc}</span>` : '');
+    const fiscalInfo = (m.nroComprobante || m.timbrado)
+      ? `<div style="font-size:.73rem;color:#475569;margin-top:2px">📄 ${m.docTipo || 'Factura'}${m.nroComprobante ? ` N° <strong>${m.nroComprobante}</strong>` : ''}${m.timbrado ? ` • Timb: <strong>${m.timbrado}</strong>` : ''}${m.vigencia ? ` (Vig: ${m.vigencia})` : ''}</div>`
+      : '';
     const condBadge = m.condicion === 'credito'
       ? `<span style="background:#fef2f2;color:#991b1b;padding:1px 6px;border-radius:5px;font-size:.71rem;font-weight:700;margin-left:5px">📝 Crédito</span>`
       : '';
 
     d.innerHTML = `
       <div class="hhd"><span>🛒 ${m.cat}${condBadge}</span><span>${gs(m.mon)}</span></div>
-      ${tieneMulti ? `<div style="font-size:.76rem;color:#78716c">📅 ${m.fec} • ${m.items.length} ítem(s)${provTag}</div>` : (m.prov ? `<div style="font-size:.76rem;color:#0369a1;font-weight:600">🚚 ${m.prov}</div>` : '')}
+      <div style="font-size:.76rem;color:#78716c">📅 ${m.fec}${m.hora ? ` ${m.hora}` : ''}${tieneMulti ? ` • ${m.items.length} ítem(s)` : ''}${provTag}</div>
+      ${fiscalInfo}
       ${detHtml}
       <div class="hacts"><button type="button" class="bm bdel" data-dc="${m.id}">🗑️ Borrar</button></div>`;
     bx.appendChild(d);
@@ -3039,6 +3086,8 @@ function abrirModalEstadoCuentaProveedor(nombreProv) {
 if ($('bNuevoProvModal')) $('bNuevoProvModal').onclick = () => abrirModalNuevoProveedor(null);
 if ($('busqProv')) $('busqProv').oninput = renderProveedores;
 if ($('filtroProvSaldo')) $('filtroProvSaldo').onchange = renderProveedores;
+
+
 function abrirSelectorDirectorio(tipo) {
   const esCli = tipo === 'cli';
   let modal = $('modalSelDir');
@@ -3103,6 +3152,9 @@ function abrirSelectorDirectorio(tipo) {
           if ($('cDir') && elegido.dir) $('cDir').value = elegido.dir;
         } else {
           if ($('comProv')) $('comProv').value = elegido.nom || '';
+          const rucParts = (elegido.ruc || '').split('-');
+          if ($('comRuc')) $('comRuc').value = (rucParts[0] || '').trim();
+          if ($('comDv')) $('comDv').value = (rucParts[1] || '').trim();
         }
         cerrar();
       };
@@ -3375,11 +3427,23 @@ async function exportarSeccionActual(secKey, formato) {
       if (f.condicion && (m.condicion || 'contado') !== f.condicion) return false;
       return true;
     });
-    const cols = ['Fecha', 'Proveedor', 'Concepto / Productos', 'Condición', 'Forma Pago', 'Monto (Gs.)'];
-    const rows = lista.map(m => [m.fec || '', m.prov || 'Varios', m.cat || '', (m.condicion || 'contado').toUpperCase(), m.formaPago || 'Efectivo', Number(m.mon) || 0]);
+    const cols = ['Fecha', 'Hora', 'Proveedor', 'RUC', 'Documento', 'N° Comprobante', 'Timbrado', 'Vigencia', 'Detalle', 'Condición', 'Monto (Gs.)'];
+    const rows = lista.map(m => [
+      m.fec || '',
+      m.hora || '',
+      m.prov || 'Varios',
+      m.ruc || '',
+      m.docTipo || 'Factura Electrónica',
+      m.nroComprobante || '',
+      m.timbrado || '',
+      m.vigencia || '',
+      m.cat || '',
+      (m.condicion || 'contado').toUpperCase(),
+      Number(m.mon) || 0
+    ]);
     if (formato === 'excel') return descargarTablaCSV('Historial_Compras', cols, rows);
-    const totSum = rows.reduce((s, r) => s + Number(r[5]), 0);
-    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#0369a1;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px">${i === 5 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:800;font-size:13px;margin-top:10px;color:#0369a1">TOTAL COMPRAS: ${gs(totSum)}</div>`;
+    const totSum = rows.reduce((s, r) => s + Number(r[10]), 0);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#0369a1;color:#fff">${cols.map(h => `<th style="padding:5px;text-align:left;font-size:10px">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:4px;font-size:10px">${i === 10 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:800;font-size:13px;margin-top:10px;color:#0369a1">TOTAL COMPRAS: ${gs(totSum)}</div>`;
     return descargarReporteHTMLPDF('Historial_Compras', '🧾 Reporte de Compras e Insumos', subTxt, tbl);
   }
 
@@ -4999,9 +5063,13 @@ if ($('bAddComBusq')) $('bAddComBusq').onclick = () => abrirBuscadorAvanzadoCata
 if ($('bClrCom')) {
   $('bClrCom').onclick = () => {
     comItems = new Array();
-    if ($('comProv')) $('comProv').value = '';
+    ['comProv','comRuc','comDv','comTimbrado','comVigencia','comEstab','comPtoExp','comNumDoc'].forEach(id => {
+      if ($(id)) $(id).value = '';
+    });
+    if ($('comDocTipo')) $('comDocTipo').value = 'Factura Electrónica';
     if ($('comCondicion')) $('comCondicion').value = 'contado';
     if ($('comFec')) $('comFec').value = new Date().toISOString().slice(0, 10);
+    if ($('comHora')) $('comHora').value = new Date().toTimeString().slice(0, 5);
     renderComItems();
   };
 }
@@ -5028,10 +5096,24 @@ if ($('bAddCom')) {
     const provVal = ($('comProv')?.value || '').trim();
     const resumenTitulo = validos.length === 1 ? validos[0].cat : `${validos[0].cat} (+${validos.length - 1} más)`;
 
+    const rucClean = ($('comRuc')?.value || '').trim();
+    const dvClean = ($('comDv')?.value || '').trim();
+    const rucCompleto = rucClean ? (dvClean ? `${rucClean}-${dvClean}` : rucClean) : '';
+    const estab = ($('comEstab')?.value || '').trim().padStart($('comEstab')?.value.trim() ? 3 : 0, '0');
+    const ptoExp = ($('comPtoExp')?.value || '').trim().padStart($('comPtoExp')?.value.trim() ? 3 : 0, '0');
+    const numDoc = ($('comNumDoc')?.value || '').trim().padStart($('comNumDoc')?.value.trim() ? 7 : 0, '0');
+    const nroComprobante = (estab || ptoExp || numDoc) ? `${estab || '001'}-${ptoExp || '001'}-${numDoc}` : '';
+
     await db.collection('users').doc(uid).collection('compras').add({
       ts: Date.now(),
       fec: $('comFec')?.value || new Date().toISOString().slice(0, 10),
+      hora: ($('comHora')?.value || '').trim(),
       prov: provVal,
+      ruc: rucCompleto,
+      docTipo: $('comDocTipo')?.value || 'Factura Electrónica',
+      timbrado: ($('comTimbrado')?.value || '').trim(),
+      vigencia: ($('comVigencia')?.value || '').trim(),
+      nroComprobante: nroComprobante,
       cat: resumenTitulo,
       can: validos.reduce((s, it) => s + it.can, 0),
       pru: validos.length === 1 ? validos[0].pru : 0,
@@ -5044,72 +5126,27 @@ if ($('bAddCom')) {
       items: validos
     });
 
-    // Actualizar stock y costo promedio ponderado en catálogo
-    if (typeof actualizarStockYCostoPorCompra === 'function') {
-      await actualizarStockYCostoPorCompra(validos);
-    }
+    await ajustarStockProductos(
+      validos.map(it => ({ nom: it.cat, cant: it.can, pru: it.pru })),
+      1
+    );
 
     comItems = new Array();
-    if ($('comProv')) $('comProv').value = '';
+    ['comProv','comRuc','comDv','comTimbrado','comVigencia','comEstab','comPtoExp','comNumDoc'].forEach(id => {
+      if ($(id)) $(id).value = '';
+    });
+    if ($('comDocTipo')) $('comDocTipo').value = 'Factura Electrónica';
     if ($('comCondicion')) $('comCondicion').value = 'contado';
+    if ($('comRucMatchInfo')) $('comRucMatchInfo').style.display = 'none';
     renderComItems();
     alert('✅ Compra registrada correctamente.');
   };
 }
 
+
 if ($('busqComHis')) $('busqComHis').oninput = renderComs;
 renderComItems();
 
-$('bAddCom').onclick = async () => {
-  const validos = comItems
-    .map(it => ({
-      cat: (it.cat || '').trim(),
-      can: parseFloat(it.can) || 0,
-      pru: parseFloat(it.pru) || 0
-    }))
-    .filter(it => it.cat && it.can > 0 && it.pru > 0);
-
-  if (!validos.length) {
-    alert('Completa al menos un ítem con concepto, cantidad y costo unitario.');
-    return;
-  }
-
-  const monTotal = validos.reduce((s, it) => s + (it.can * it.pru), 0);
-  const resumenTitulo = validos.length === 1
-    ? validos[0].cat
-    : `${validos[0].cat} (+${validos.length - 1} ítem/s más)`;
-
-const provVal = ($('comProv')?.value || '').trim();
-const condCom = $('comCondicion')?.value || 'contado';
-const formaCom = $('comFormaPago')?.value || 'Efectivo';
-const pagadoCom = condCom === 'contado' ? monTotal : 0;
-const saldoCom = condCom === 'credito' ? monTotal : 0;
-
-await db.collection('users').doc(uid).collection('compras').add({
-  ts: Date.now(),
-  fec: $('comFec').value,
-  prov: provVal,
-  cat: resumenTitulo,
-  can: validos.reduce((s, it) => s + it.can, 0),
-  pru: validos.length === 1 ? validos[0].pru : 0,
-  mon: monTotal,
-  condicion: condCom,
-  formaPago: formaCom,
-  montoPagado: pagadoCom,
-  saldoPendiente: saldoCom,
-  abonos: pagadoCom > 0 ? new Array({ ts: Date.now(), fec: $('comFec').value, monto: pagadoCom, forma: formaCom, nota: 'Pago contado' }) : new Array(),
-  items: validos
-});
-if ($('comProv')) $('comProv').value = '';
-
-  await ajustarStockProductos(
-    validos.map(it => ({ nom: it.cat, cant: it.can, pru: it.pru })),
-    1
-  );
-
-  comItems = [{ cat: '', can: 1, pru: '' }];
-  renderComItems();
-};
 
 if ($('bNuevoServModal')) $('bNuevoServModal').onclick = () => abrirModalServicio(-1);
 if ($('bNuevoProdModal')) $('bNuevoProdModal').onclick = () => abrirModalProducto(-1);
