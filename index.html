@@ -549,7 +549,7 @@
     <!-- 2. NUEVA COMPRA -->
     <div id="secCom" class="cot-grid-pc hd">
       <div class="cot-col-izq">
-                <div class="box">
+        <div class="box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <label style="margin:0">Datos Fiscales del Proveedor y Comprobante</label>
             <select id="comCondicion" style="padding:4px 8px;font-size:.8rem;font-weight:700;color:#065f46;background:#ecfdf5;border-color:#10b981;width:auto">
@@ -575,7 +575,7 @@
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="row2" style="margin-bottom:8px">
             <div>
               <label style="font-size:.74rem;color:#065f46">📄 Denominación del Documento</label>
               <select id="comDocTipo" style="padding:8px 6px;font-size:.81rem">
@@ -589,9 +589,16 @@
               <label style="font-size:.74rem;color:#065f46">🔢 N° de Timbrado</label>
               <input type="text" id="comTimbrado" placeholder="Ej: 16543210" maxlength="10">
             </div>
+          </div>
+
+          <div class="row2" style="margin-bottom:8px">
             <div>
               <label style="font-size:.74rem;color:#065f46">📆 Inicio Vigencia Timbrado</label>
               <input type="date" id="comVigencia">
+            </div>
+            <div>
+              <label style="font-size:.74rem;color:#065f46">📆 Fin Vigencia Timbrado</label>
+              <input type="date" id="comVigenciaFin">
             </div>
           </div>
 
@@ -614,8 +621,7 @@
           </div>
         </div>
 
-
-        <div class="pl" style="background:#f0fdf4;border-color:#10b981">
+        <div class="pl" style="background:#f0fdf4;border-color:#10b981;margin-top:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <label style="margin:0;color:#065f46">🧴 Productos e Insumos Comprados</label>
             <span style="font-size:.78rem;color:#047857;font-weight:700" id="lblComItemsCnt">0 ítem(s)</span>
@@ -3178,6 +3184,77 @@ function abrirSelectorDirectorio(tipo) {
 if ($('bBusqCliVta')) $('bBusqCliVta').onclick = () => abrirSelectorDirectorio('cli');
 if ($('bBusqProvCom')) $('bBusqProvCom').onclick = () => abrirSelectorDirectorio('prov');
 
+function autocompletarProveedorPorRuc() {
+  const inpRuc = $('comRuc');
+  if (!inpRuc) return;
+
+  let raw = inpRuc.value.trim();
+  if (raw.includes('-')) {
+    const partes = raw.split('-');
+    raw = (partes[0] || '').replace(/\D/g, '');
+    inpRuc.value = raw;
+    if ($('comDv') && partes[1] !== undefined) {
+      $('comDv').value = partes[1].replace(/\D/g, '').slice(0, 2);
+    }
+  } else {
+    raw = raw.replace(/\D/g, '');
+  }
+
+  let avisoEl = $('comRucMatchInfo');
+  if (!avisoEl) {
+    avisoEl = document.createElement('div');
+    avisoEl.id = 'comRucMatchInfo';
+    avisoEl.style.cssText = 'font-size:.73rem;color:#0369a1;font-weight:700;margin-top:6px;display:none';
+    inpRuc.closest('.box')?.appendChild(avisoEl);
+  }
+
+  if (raw.length < 5) {
+    avisoEl.style.display = 'none';
+    return;
+  }
+
+  const provDir = (cfg.proveedores || new Array()).find(p => {
+    const pBase = (p.ruc || '').split('-')[0].replace(/\D/g, '');
+    return pBase && pBase === raw;
+  });
+
+  const ultCompra = (coms || new Array()).find(m => {
+    const mBase = (m.ruc || '').split('-')[0].replace(/\D/g, '');
+    return mBase && mBase === raw;
+  });
+
+  if (!provDir && !ultCompra) {
+    avisoEl.style.display = 'none';
+    return;
+  }
+
+  const rucFuente = (provDir?.ruc || ultCompra?.ruc || '');
+  const dvMatch = rucFuente.includes('-') ? rucFuente.split('-')[1].trim() : '';
+  const nomMatch = (provDir?.nom || ultCompra?.prov || '').trim();
+
+  if (nomMatch && $('comProv')) $('comProv').value = nomMatch;
+  if (dvMatch && $('comDv') && !$('comDv').value.trim()) $('comDv').value = dvMatch;
+
+  if (ultCompra) {
+    if (ultCompra.docTipo && $('comDocTipo')) $('comDocTipo').value = ultCompra.docTipo;
+    if (ultCompra.timbrado && $('comTimbrado')) $('comTimbrado').value = ultCompra.timbrado;
+    if (ultCompra.vigencia && $('comVigencia')) $('comVigencia').value = ultCompra.vigencia;
+    if (ultCompra.vigenciaFin && $('comVigenciaFin')) $('comVigenciaFin').value = ultCompra.vigenciaFin;
+    if (ultCompra.nroComprobante) {
+      const segs = ultCompra.nroComprobante.split('-');
+      if (segs[0] && $('comEstab')) $('comEstab').value = segs[0];
+      if (segs[1] && $('comPtoExp')) $('comPtoExp').value = segs[1];
+    }
+  }
+
+  avisoEl.textContent = `✅ Proveedor reconocido: ${nomMatch}${ultCompra?.timbrado ? ' (Timbrado y datos fiscales cargados)' : ''}`;
+  avisoEl.style.display = 'block';
+}
+
+if ($('comRuc')) {
+  $('comRuc').oninput = autocompletarProveedorPorRuc;
+}
+
 
 // --- MOTOR DE FILTROS POR RANGO DE FECHA Y EXPORTACIÓN ---
 var filtrosVista = {
@@ -5113,6 +5190,7 @@ if ($('bAddCom')) {
       docTipo: $('comDocTipo')?.value || 'Factura Electrónica',
       timbrado: ($('comTimbrado')?.value || '').trim(),
       vigencia: ($('comVigencia')?.value || '').trim(),
+      vigenciaFin: ($('comVigenciaFin')?.value || '').trim(),
       nroComprobante: nroComprobante,
       cat: resumenTitulo,
       can: validos.reduce((s, it) => s + it.can, 0),
@@ -5126,13 +5204,23 @@ if ($('bAddCom')) {
       items: validos
     });
 
+    if (provVal && rucCompleto && uid) {
+      if (!Array.isArray(cfg.proveedores)) cfg.proveedores = new Array();
+      const baseRucNuevo = rucClean.replace(/\D/g, '');
+      const yaExisteProv = cfg.proveedores.some(p => (p.ruc || '').split('-')[0].replace(/\D/g, '') === baseRucNuevo);
+      if (!yaExisteProv) {
+        cfg.proveedores.push({ id: 'prov_' + Date.now(), nom: provVal, ruc: rucCompleto, tel: '', dir: '', nota: 'Registrado desde compras' });
+        await db.collection('users').doc(uid).collection('settings').doc('general').set({ proveedores: cfg.proveedores }, { merge: true }).catch(() => {});
+      }
+    }
+
     await ajustarStockProductos(
       validos.map(it => ({ nom: it.cat, cant: it.can, pru: it.pru })),
       1
     );
 
     comItems = new Array();
-    ['comProv','comRuc','comDv','comTimbrado','comVigencia','comEstab','comPtoExp','comNumDoc'].forEach(id => {
+    ['comProv','comRuc','comDv','comTimbrado','comVigencia','comVigenciaFin','comEstab','comPtoExp','comNumDoc'].forEach(id => {
       if ($(id)) $(id).value = '';
     });
     if ($('comDocTipo')) $('comDocTipo').value = 'Factura Electrónica';
@@ -5142,7 +5230,6 @@ if ($('bAddCom')) {
     alert('✅ Compra registrada correctamente.');
   };
 }
-
 
 if ($('busqComHis')) $('busqComHis').oninput = renderComs;
 renderComItems();
