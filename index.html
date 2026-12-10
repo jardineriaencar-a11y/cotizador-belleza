@@ -3412,20 +3412,59 @@ async function exportarSeccionActual(secKey, formato) {
     return descargarReporteHTMLPDF('Fichas_Preparacion', '🧴 Reporte de Fichas de Preparación', subTxt, tbl);
   }
 
-  if (secKey === 'est') {
-    const cols = ['Concepto', 'Valor'];
+    if (secKey === 'est') {
+    const cajaItems = Array.from(document.querySelectorAll('#cajaComposicionLst .r')).map(row => {
+      const spans = row.querySelectorAll('span, strong');
+      const metodo = row.querySelector('span')?.textContent?.trim() || '';
+      const monto = row.querySelectorAll('strong')?.item(1)?.textContent?.trim() || row.querySelector('strong')?.textContent?.trim() || 'Gs. 0';
+      return { metodo, monto };
+    });
+
+    const cols = ['Sección', 'Concepto', 'Monto'];
     const rows = [
-      ['Ventas Cobradas', $('erCnt')?.textContent || '0'],
-      ['Ingresos Efectivamente Cobrados', $('erIng')?.textContent || 'Gs. 0'],
-      ['Gastos Pagados', $('erGas')?.textContent || 'Gs. 0'],
-      ['Flujo Neto de Caja', $('erNet')?.textContent || 'Gs. 0'],
-      ['Créditos por Cobrar a Clientes', $('erCredCli')?.textContent || 'Gs. 0'],
-      ['Créditos por Pagar a Proveedores', $('erCredProv')?.textContent || 'Gs. 0']
+      ['Resumen Financiero', 'Ventas cobradas (Contado + Abonos)', $('erCnt')?.textContent || '0'],
+      ['Resumen Financiero', 'Ingresos Efectivamente Cobrados', $('erIng')?.textContent || 'Gs. 0'],
+      ['Resumen Financiero', 'Gastos Pagados (Contado + Abonos)', $('erGas')?.textContent || 'Gs. 0'],
+      ['Resumen Financiero', 'FLUJO NETO DE CAJA', $('erNet')?.textContent || 'Gs. 0'],
+      ...cajaItems.map(c => ['Composición de Caja', c.metodo, c.monto]),
+      ['Cartera de Créditos', 'Créditos por Cobrar a Clientes', $('erCredCli')?.textContent || 'Gs. 0'],
+      ['Cartera de Créditos', 'Créditos por Pagar a Proveedores', $('erCredProv')?.textContent || 'Gs. 0']
     ];
     if (formato === 'excel') return descargarTablaCSV('Estado_Resultado', cols, rows);
-    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff"><th style="padding:7px;text-align:left">Concepto</th><th style="padding:7px;text-align:right">Monto</th></tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4"><td style="padding:6px">${r[0]}</td><td style="padding:6px;text-align:right;font-weight:700">${r[1]}</td></tr>`).join('')}</tbody></table>`;
-    return descargarReporteHTMLPDF('Estado_Resultado', '📈 Estado de Resultado y Caja', subTxt, tbl);
+
+    const cajaFilasHtml = cajaItems.map(c => `
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:8px 11px;border-radius:8px;border:1px solid #d1fae5;margin-bottom:6px;font-size:12px">
+        <span style="font-weight:700;color:#1c1917">${c.metodo}</span>
+        <strong style="color:${c.monto.includes('-') ? '#dc2626' : '#065f46'}">${c.monto}</strong>
+      </div>`).join('');
+
+    const visualCardsHtml = `
+      <div style="border:1.5px solid #e7e5e4;border-radius:12px;padding:14px 16px;margin-bottom:14px;background:#fff">
+        <div style="font-weight:800;color:#065f46;font-size:13.5px;margin-bottom:10px">📈 Resumen Financiero Real (Centro / Gabinete)</div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px"><span>Ventas cobradas (Contado + Abonos):</span><strong>${$('erCnt')?.textContent || '0'}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px"><span>Ingresos Efectivamente Cobrados:</span><strong style="color:#16a34a">${$('erIng')?.textContent || 'Gs. 0'}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:12px"><span>Gastos Pagados (Contado + Abonos):</span><strong style="color:#dc2626">${$('erGas')?.textContent || 'Gs. 0'}</strong></div>
+        <div style="background:#065f46;color:#fff;padding:10px 14px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13.5px">
+          <span>FLUJO NETO DE CAJA:</span>
+          <span>${$('erNet')?.textContent || 'Gs. 0'}</span>
+        </div>
+      </div>
+
+      <div style="border:1.5px solid #10b981;border-radius:12px;padding:14px 16px;margin-bottom:14px;background:#f0fdf4">
+        <div style="font-weight:800;color:#065f46;font-size:13.5px;margin-bottom:4px">💰 Composición de Caja (Saldo por Método de Pago)</div>
+        <div style="font-size:11px;color:#57534e;margin-bottom:9px">Ingresos cobrados menos egresos pagados según cada medio de pago:</div>
+        ${cajaFilasHtml}
+      </div>
+
+      <div style="border:1.5px solid #fcd34d;border-radius:12px;padding:14px 16px;background:#fffbeb">
+        <div style="font-weight:800;color:#065f46;font-size:13.5px;margin-bottom:8px">📝 Cartera de Créditos Pendientes</div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:12px"><span>Créditos por Cobrar a Clientes:</span><strong style="color:#b45309">${$('erCredCli')?.textContent || 'Gs. 0'}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span>Créditos por Pagar a Proveedores:</span><strong style="color:#dc2626">${$('erCredProv')?.textContent || 'Gs. 0'}</strong></div>
+      </div>
+    `;
+    return descargarReporteHTMLPDF('Estado_Resultado', '📈 Estado de Resultado y Caja', subTxt, visualCardsHtml);
   }
+
 }
 
 function abrirModalExportarCatalogo(tipo) {
