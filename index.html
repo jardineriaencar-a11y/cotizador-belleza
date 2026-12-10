@@ -2136,10 +2136,25 @@ async function ajustarStockProductos(listaItems, factor) {
 
 
 function renderHist() {
-  $('hCnt').textContent = cots.length;
+  inyectarBotonesFiltroSecciones();
+  actualizarBadgeFiltro('his');
+  const fHis = filtrosVista.his || {};
+
+  const filtrados = (cots || new Array()).map((it, idxOrig) => ({ it, idxOrig })).filter(({ it }) => {
+    const iso = normalizarFechaAISO(it.fecTurnoIso || it.fec, it.ts);
+    if (!cumpleRangoFecha(iso, fHis)) return false;
+    if (fHis.estado === 'pagado' && !it.pagado) return false;
+    if (fHis.estado === 'pendiente' && (it.pagado || it.anulado)) return false;
+    if (fHis.estado === 'anulado' && !it.anulado) return false;
+    if (fHis.condicion && (it.condicion || 'contado') !== fHis.condicion) return false;
+    return true;
+  });
+
+  $('hCnt').textContent = filtrados.length;
   const bx = $('hLst'); bx.innerHTML = '';
-  if (!cots.length) { bx.innerHTML = '<div style="font-size:.82rem;color:#78716c">Sin presupuestos guardados.</div>'; return; }
-  cots.forEach((it, idx) => {
+  if (!filtrados.length) { bx.innerHTML = '<div style="font-size:.82rem;color:#78716c">Sin ventas registradas para el filtro seleccionado.</div>'; return; }
+
+  filtrados.forEach(({ it, idxOrig }) => {
     const d = document.createElement('div'); d.className = 'hit';
     const badge = it.anulado
       ? '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.74rem;font-weight:700">🚫 ANULADO</span>'
@@ -2159,7 +2174,7 @@ function renderHist() {
 
     if (it.anulado) d.style.opacity = '0.72';
 
-    d.innerHTML = `<div class="hhd" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><span style="background:#ecfdf5;color:#065f46;padding:2px 6px;border-radius:5px;font-weight:800;font-size:.75rem;margin-right:6px">N° ${fmtCorrelativo(it.num || (cots.length - idx))}</span>${it.cli || 'Sin nombre'} - ${it.mue || 'Mueble'} ${badge}</span><span style="font-weight:800;${it.anulado ? 'text-decoration:line-through;color:#991b1b' : ''}">${it.tot}</span></div><div style="width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:4px"><div class="hacts" style="margin:0">${'<button type="button" class="bm" style="background:#065f46" data-load="' + idx + '">👁️ Visualizar</button>'}${btnPag}<button type="button" class="bm bpdf" data-p="${idx}">📄 PDF</button>${it.anulado ? '' : `<button type="button" class="bm bwa" data-w="${idx}">💬 WhatsApp</button>`}${btnAnu}</div><div style="font-size:.76rem;color:#78716c;text-align:right;margin-left:auto;line-height:1.1">📅 ${it.fec || ''}${it.tel ? ' • 📱 ' + it.tel : ''}${it.dir ? ' • 📍 ' + it.dir : ''}</div></div>`;
+    d.innerHTML = `<div class="hhd" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px"><span><span style="background:#ecfdf5;color:#065f46;padding:2px 6px;border-radius:5px;font-weight:800;font-size:.75rem;margin-right:6px">N° ${fmtCorrelativo(it.num || (cots.length - idxOrig))}</span>${it.cli || 'Sin nombre'} - ${it.mue || 'Servicio'} ${badge}</span><span style="font-weight:800;${it.anulado ? 'text-decoration:line-through;color:#991b1b' : ''}">${it.tot}</span></div><div style="width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:4px"><div class="hacts" style="margin:0">${'<button type="button" class="bm" style="background:#065f46" data-load="' + idxOrig + '">👁️ Visualizar</button>'}${btnPag}<button type="button" class="bm bpdf" data-p="${idxOrig}">📄 PDF</button>${it.anulado ? '' : `<button type="button" class="bm bwa" data-w="${idxOrig}">💬 WhatsApp</button>`}${btnAnu}</div><div style="font-size:.76rem;color:#78716c;text-align:right;margin-left:auto;line-height:1.1">📅 ${it.fec || ''}${it.tel ? ' • 📱 ' + it.tel : ''}${it.dir ? ' • 📍 ' + it.dir : ''}</div></div>`;
     bx.appendChild(d);
   });
   bx.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { cargarCotizacion(cots.at(+b.dataset.load)); window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -2180,7 +2195,7 @@ function renderHist() {
   bx.querySelectorAll('[data-p]').forEach(b => b.onclick = () => generarPDFPresupuesto(cots.at(+b.dataset.p), false));
   bx.querySelectorAll('[data-anu]').forEach(b => b.onclick = async () => {
     const yaAnulado = b.dataset.st === '1';
-    if (!confirm(yaAnulado ? '¿Reactivar este presupuesto?' : '¿Anular este presupuesto? No se eliminará del historial, pero quedará marcado como ANULADO y no sumará en estadísticas.')) return;
+    if (!confirm(yaAnulado ? '¿Reactivar esta venta?' : '¿Anular esta venta? No se eliminará del historial, pero quedará marcada como ANULADA y no sumará en estadísticas.')) return;
 
     const cotAfectada = cots.find(x => x.id === b.dataset.anu);
     const estabaPagado = cotAfectada && cotAfectada.pagado === true;
@@ -2199,23 +2214,34 @@ function renderHist() {
 }
 
 function renderOrdenes() {
+  inyectarBotonesFiltroSecciones();
+  actualizarBadgeFiltro('ord');
+  const fOrd = filtrosVista.ord || {};
+
   const bx = $('ordLst');
   if (!bx) return;
   bx.innerHTML = '';
 
-  const cotsVigentes = cots
+  const cotsVigentes = (cots || new Array())
     .map((it, origIdx) => ({ it, origIdx }))
-    .filter(({ it }) => !it.anulado);
+    .filter(({ it }) => {
+      if (it.anulado) return false;
+      const iso = normalizarFechaAISO(it.fecTurnoIso || it.fec, it.ts);
+      if (!cumpleRangoFecha(iso, fOrd)) return false;
+      if (fOrd.estado === 'pagado' && !it.pagado) return false;
+      if (fOrd.estado === 'pendiente' && it.pagado) return false;
+      return true;
+    });
 
   if (!cotsVigentes.length) {
-    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c">Aún no hay presupuestos vigentes para generar fichas de preparación.</div>';
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c">No hay fichas de preparación para el filtro seleccionado.</div>';
     return;
   }
 
   cotsVigentes.forEach(({ it, origIdx }, idx) => {
-    const listaServs = (it.mods && it.mods.length) ? obtenerTodasLasPzas(it.mods) : (it.pzas || []);
+    const listaServs = (it.mods && it.mods.length) ? obtenerTodasLasPzas(it.mods) : (it.pzas || new Array());
     const resServ = calcularResumenServicios(listaServs);
-    const hersValid = (it.hers || []).filter(h => h.nom || h.cant);
+    const hersValid = (it.hers || new Array()).filter(h => h.nom || h.cant);
 
     let detServs = listaServs.filter(s => (s.nom || s.matNom || '').trim()).length
       ? listaServs.filter(s => (s.nom || s.matNom || '').trim()).map(s => `<div>• <strong>${s.cant || 1} sesión(es)</strong> — ${s.nom || s.matNom} <span style="color:#78716c">[${s.ancho || 0} min c/u]</span></div>`).join('')
@@ -2262,9 +2288,9 @@ function renderOrdenes() {
   bx.querySelectorAll('[data-envord]').forEach(b => b.onclick = () => {
     const d = cots.at(+b.dataset.envord);
     if (!d) return;
-    const listaServs = (d.mods && d.mods.length) ? obtenerTodasLasPzas(d.mods) : (d.pzas || []);
+    const listaServs = (d.mods && d.mods.length) ? obtenerTodasLasPzas(d.mods) : (d.pzas || new Array());
     const resServ = calcularResumenServicios(listaServs);
-    const hersValid = (d.hers || []).filter(h => h.nom || h.cant);
+    const hersValid = (d.hers || new Array()).filter(h => h.nom || h.cant);
     let txt = `🧴 *FICHA DE PREPARACIÓN FP-${fmtCorrelativo(d.num || 1)} — ${(cfg.tallNom || 'CENTRO DE BIENESTAR').toUpperCase()}*\n`;
     if (d.cli) txt += `👤 *Cliente:* ${d.cli}\n`;
     if (d.mue) txt += `💆 *Paquete:* ${d.mue}\n`;
@@ -2284,8 +2310,30 @@ function renderOrdenes() {
 }
 
 function renderComs() {
-  $('cCnt').textContent = coms.length; const bx = $('cLst'); bx.innerHTML = '';
-  coms.forEach(m => {
+  inyectarBotonesFiltroSecciones();
+  actualizarBadgeFiltro('com');
+  const fCom = filtrosVista.com || {};
+  const qCom = ($('busqComHis')?.value || '').trim().toLowerCase();
+
+  const filtrados = (coms || new Array()).filter(m => {
+    const iso = normalizarFechaAISO(m.fec, m.ts);
+    if (!cumpleRangoFecha(iso, fCom)) return false;
+    if (fCom.condicion && (m.condicion || 'contado') !== fCom.condicion) return false;
+    if (qCom) {
+      const txtItems = Array.isArray(m.items) ? m.items.map(it => it.cat || '').join(' ') : '';
+      if (!`${m.cat || ''} ${m.prov || ''} ${txtItems}`.toLowerCase().includes(qCom)) return false;
+    }
+    return true;
+  });
+
+  $('cCnt').textContent = filtrados.length;
+  const bx = $('cLst'); bx.innerHTML = '';
+  if (!filtrados.length) {
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c">Sin compras registradas para el filtro seleccionado.</div>';
+    return;
+  }
+
+  filtrados.forEach(m => {
     const d = document.createElement('div'); d.className = 'hit';
     const tieneMulti = Array.isArray(m.items) && m.items.length > 0;
     const detHtml = tieneMulti
@@ -2294,9 +2342,14 @@ function renderComs() {
          </div>`
       : `<div>📅 ${m.fec} | Cant: ${m.can} × ${gs(m.pru)}</div>`;
 
+    const provTag = m.prov ? `<span style="color:#0369a1;font-weight:700"> • 🚚 ${m.prov}</span>` : '';
+    const condBadge = m.condicion === 'credito'
+      ? `<span style="background:#fef2f2;color:#991b1b;padding:1px 6px;border-radius:5px;font-size:.71rem;font-weight:700;margin-left:5px">📝 Crédito</span>`
+      : '';
+
     d.innerHTML = `
-      <div class="hhd"><span>🛒 ${m.cat}</span><span>${gs(m.mon)}</span></div>
-      ${tieneMulti ? `<div style="font-size:.76rem;color:#78716c">📅 ${m.fec} • ${m.items.length} ítem(s)</div>` : ''}
+      <div class="hhd"><span>🛒 ${m.cat}${condBadge}</span><span>${gs(m.mon)}</span></div>
+      ${tieneMulti ? `<div style="font-size:.76rem;color:#78716c">📅 ${m.fec} • ${m.items.length} ítem(s)${provTag}</div>` : (m.prov ? `<div style="font-size:.76rem;color:#0369a1;font-weight:600">🚚 ${m.prov}</div>` : '')}
       ${detHtml}
       <div class="hacts"><button type="button" class="bm bdel" data-dc="${m.id}">🗑️ Borrar</button></div>`;
     bx.appendChild(d);
@@ -3074,50 +3127,371 @@ if ($('bBusqCliVta')) $('bBusqCliVta').onclick = () => abrirSelectorDirectorio('
 if ($('bBusqProvCom')) $('bBusqProvCom').onclick = () => abrirSelectorDirectorio('prov');
 
 
+// --- MOTOR DE FILTROS POR RANGO DE FECHA Y EXPORTACIÓN ---
+var filtrosVista = {
+  est: { desde: '', hasta: '', forma: '' },
+  res: { desde: '', hasta: '', estado: '' },
+  his: { desde: '', hasta: '', estado: '', condicion: '' },
+  com: { desde: '', hasta: '', condicion: '' },
+  ord: { desde: '', hasta: '', estado: '' }
+};
+
+function normalizarFechaAISO(fecRaw, tsFallback = null) {
+  if (fecRaw && typeof fecRaw === 'string') {
+    const s = fecRaw.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  if (tsFallback) {
+    const d = new Date(tsFallback);
+    if (!isNaN(d.getTime())) return aIsoLocal(d);
+  }
+  return '';
+}
+
+function cumpleRangoFecha(isoItem, fObj) {
+  if (!fObj || (!fObj.desde && !fObj.hasta)) return true;
+  if (!isoItem) return false;
+  if (fObj.desde && isoItem < fObj.desde) return false;
+  if (fObj.hasta && isoItem > fObj.hasta) return false;
+  return true;
+}
+
+function descargarTablaCSV(nombreArchivo, encabezados, filas) {
+  const sep = ';';
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = '\uFEFF' + [encabezados.map(esc).join(sep), ...filas.map(r => r.map(esc).join(sep))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nombreArchivo}_${aIsoLocal(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function descargarReporteHTMLPDF(nombreArchivo, tituloReporte, subtituloFiltro, tablaHtml) {
+  if (!window.html2pdf) {
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://' + 'cdnjs.cloudflare' + '.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+      s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:0;top:0;width:760px;background:#fff;z-index:-9999;opacity:0.01;pointer-events:none';
+  wrap.innerHTML = `
+    <div id="repPdfBox" style="padding:24px 28px;font-family:'Segoe UI',sans-serif;color:#1c1917;background:#fff;font-size:11.5px">
+      <div style="border-bottom:2.5px solid #065f46;padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:#047857;text-transform:uppercase">${cfg.tallNom || 'Centro de Belleza & Bienestar'}</div>
+          <h2 style="margin:3px 0 0 0;color:#065f46;font-size:18px">${tituloReporte}</h2>
+        </div>
+        <div style="text-align:right;font-size:10.5px;color:#57534e">
+          <div>Emitido: ${new Date().toLocaleDateString('es-PY')}</div>
+          <div>${subtituloFiltro || 'Todos los registros'}</div>
+        </div>
+      </div>
+      ${tablaHtml}
+    </div>`;
+  document.body.appendChild(wrap);
+  try {
+    const opt = {
+      margin: 8,
+      filename: `${nombreArchivo}_${aIsoLocal(new Date())}.pdf`,
+      image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    const blob = await html2pdf().set(opt).from(wrap.querySelector('#repPdfBox')).outputPdf('blob');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${nombreArchivo}_${aIsoLocal(new Date())}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } finally {
+    if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+  }
+}
+
+function abrirModalFiltroSeccion(secKey) {
+  const f = filtrosVista[secKey] || {};
+  const titulos = {
+    est: '📈 Filtrar Estado de Resultado y Caja',
+    res: '📅 Filtrar Solicitudes Web',
+    his: '📋 Filtrar Historial de Ventas',
+    com: '🧾 Filtrar Historial de Compras',
+    ord: '🧴 Filtrar Ficha de Preparación'
+  };
+
+  let modal = $('modalFiltroSec');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalFiltroSec';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.56);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    document.body.appendChild(modal);
+  }
+
+  let extraHtml = '';
+  if (secKey === 'est') {
+    extraHtml = `<div class="fg" style="margin-bottom:10px"><label style="font-size:.78rem">Medio de Pago (Caja)</label><select id="mfExtra1"><option value="">💰 Todos los medios de pago</option><option value="Efectivo" ${f.forma === 'Efectivo' ? 'selected' : ''}>💵 Efectivo</option><option value="Transferencia" ${f.forma === 'Transferencia' ? 'selected' : ''}>🏦 Transferencia</option><option value="Tarjeta" ${f.forma === 'Tarjeta' ? 'selected' : ''}>💳 Tarjeta</option><option value="QR / Billetera" ${f.forma === 'QR / Billetera' ? 'selected' : ''}>📱 QR / Billetera</option></select></div>`;
+  } else if (secKey === 'res') {
+    extraHtml = `<div class="fg" style="margin-bottom:10px"><label style="font-size:.78rem">Estado de Solicitud</label><select id="mfExtra1"><option value="">📋 Todos los estados</option><option value="pendiente" ${f.estado === 'pendiente' ? 'selected' : ''}>⏳ Pendiente</option><option value="confirmada" ${f.estado === 'confirmada' ? 'selected' : ''}>📲 Confirmada</option><option value="convertida" ${f.estado === 'convertida' ? 'selected' : ''}>✅ Convertida en Venta</option><option value="cancelada" ${f.estado === 'cancelada' ? 'selected' : ''}>🚫 Cancelada</option></select></div>`;
+  } else if (secKey === 'his') {
+    extraHtml = `<div class="row2" style="margin-bottom:10px"><div><label style="font-size:.78rem">Estado de Cobro</label><select id="mfExtra1"><option value="">📋 Todos</option><option value="pagado" ${f.estado === 'pagado' ? 'selected' : ''}>✅ Pagado</option><option value="pendiente" ${f.estado === 'pendiente' ? 'selected' : ''}>⏳ Pendiente / Saldo</option><option value="anulado" ${f.estado === 'anulado' ? 'selected' : ''}>🚫 Anulado</option></select></div><div><label style="font-size:.78rem">Condición</label><select id="mfExtra2"><option value="">💳 Todas</option><option value="contado" ${f.condicion === 'contado' ? 'selected' : ''}>💵 Contado</option><option value="credito" ${f.condicion === 'credito' ? 'selected' : ''}>📝 Crédito</option></select></div></div>`;
+  } else if (secKey === 'com') {
+    extraHtml = `<div class="fg" style="margin-bottom:10px"><label style="font-size:.78rem">Condición de Compra</label><select id="mfExtra1"><option value="">📋 Todas</option><option value="contado" ${f.condicion === 'contado' ? 'selected' : ''}>💵 Contado</option><option value="credito" ${f.condicion === 'credito' ? 'selected' : ''}>📝 Crédito Proveedor</option></select></div>`;
+  } else if (secKey === 'ord') {
+    extraHtml = `<div class="fg" style="margin-bottom:10px"><label style="font-size:.78rem">Estado de Preparación</label><select id="mfExtra1"><option value="">📋 Todas las fichas</option><option value="pagado" ${f.estado === 'pagado' ? 'selected' : ''}>✅ Confirmado / Pagado</option><option value="pendiente" ${f.estado === 'pendiente' ? 'selected' : ''}>⏳ Pendiente de Confirmación</option></select></div>`;
+  }
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 45px rgba(0,0,0,.3);border:2px solid #10b981">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e7e5e4;padding-bottom:10px;margin-bottom:12px">
+        <h3 style="margin:0;color:#065f46;font-size:1.02rem">${titulos[secKey] || '🔍 Filtrar'}</h3>
+        <button type="button" id="mfClose" class="bm bdel" style="padding:4px 9px">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="bm" data-rango="hoy" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:4px 9px;font-size:.74rem">Hoy</button>
+        <button type="button" class="bm" data-rango="semana" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:4px 9px;font-size:.74rem">Esta semana</button>
+        <button type="button" class="bm" data-rango="mes" style="background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:4px 9px;font-size:.74rem">Este mes</button>
+        <button type="button" class="bm" data-rango="todo" style="background:#f5f5f4;color:#44403c;border:1px solid #d6d3d1;padding:4px 9px;font-size:.74rem">Todo</button>
+      </div>
+      <div class="row2" style="margin-bottom:10px">
+        <div><label style="font-size:.76rem;color:#065f46">📅 Desde</label><input type="date" id="mfDesde" value="${f.desde || ''}" style="padding:7px;font-size:.82rem"></div>
+        <div><label style="font-size:.76rem;color:#065f46">📅 Hasta</label><input type="date" id="mfHasta" value="${f.hasta || ''}" style="padding:7px;font-size:.82rem"></div>
+      </div>
+      ${extraHtml}
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;margin-bottom:12px">
+        <div style="font-size:.74rem;font-weight:700;color:#475569;margin-bottom:6px">📤 Exportar vista actual (con filtros aplicados):</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" id="mfExpExcel" class="bm" style="background:#15803d;padding:7px;font-size:.78rem">📊 Excel (.csv)</button>
+          <button type="button" id="mfExpPdf" class="bm" style="background:#b91c1c;padding:7px;font-size:.78rem">📄 Reporte PDF</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" id="mfLimpiar" class="bm" style="background:#78716c;padding:8px 12px;font-size:.8rem">🧹 Quitar Filtros</button>
+        <button type="button" id="mfAplicar" class="bm" style="background:#065f46;padding:8px 16px;font-size:.82rem;font-weight:700">✅ Aplicar Filtro</button>
+      </div>
+    </div>`;
+
+  modal.style.display = 'flex';
+  const cerrar = () => { modal.style.display = 'none'; };
+
+  modal.querySelectorAll('[data-rango]').forEach(b => b.onclick = () => {
+    const hoy = new Date(), r = b.dataset.rango;
+    if (r === 'hoy') { const iso = aIsoLocal(hoy); $('mfDesde').value = iso; $('mfHasta').value = iso; }
+    else if (r === 'semana') { const d1 = new Date(hoy); d1.setDate(hoy.getDate() - hoy.getDay()); const d2 = new Date(d1); d2.setDate(d1.getDate() + 6); $('mfDesde').value = aIsoLocal(d1); $('mfHasta').value = aIsoLocal(d2); }
+    else if (r === 'mes') { $('mfDesde').value = aIsoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)); $('mfHasta').value = aIsoLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)); }
+    else { $('mfDesde').value = ''; $('mfHasta').value = ''; }
+  });
+
+  const refrescarSec = () => {
+    if (secKey === 'est') updEst();
+    if (secKey === 'res') renderReservasOwner();
+    if (secKey === 'his') renderHist();
+    if (secKey === 'com') renderComs();
+    if (secKey === 'ord') renderOrdenes();
+  };
+
+  const aplicarValores = () => {
+    filtrosVista[secKey].desde = $('mfDesde')?.value || '';
+    filtrosVista[secKey].hasta = $('mfHasta')?.value || '';
+    if (secKey === 'est') filtrosVista.est.forma = $('mfExtra1')?.value || '';
+    if (secKey === 'res') filtrosVista.res.estado = $('mfExtra1')?.value || '';
+    if (secKey === 'his') { filtrosVista.his.estado = $('mfExtra1')?.value || ''; filtrosVista.his.condicion = $('mfExtra2')?.value || ''; }
+    if (secKey === 'com') filtrosVista.com.condicion = $('mfExtra1')?.value || '';
+    if (secKey === 'ord') filtrosVista.ord.estado = $('mfExtra1')?.value || '';
+    refrescarSec();
+  };
+
+  $('mfClose').onclick = cerrar;
+  modal.onclick = e => { if (e.target === modal) cerrar(); };
+  $('mfLimpiar').onclick = () => { filtrosVista[secKey] = { desde: '', hasta: '', estado: '', condicion: '', forma: '' }; refrescarSec(); cerrar(); };
+  $('mfAplicar').onclick = () => { aplicarValores(); cerrar(); };
+  $('mfExpExcel').onclick = () => { aplicarValores(); exportarSeccionActual(secKey, 'excel'); };
+  $('mfExpPdf').onclick = () => { aplicarValores(); exportarSeccionActual(secKey, 'pdf'); };
+}
+
+function inyectarBotonesFiltroSecciones() {
+  [
+    { key: 'est', hostSel: '#secEst .card h3' },
+    { key: 'res', hostSel: '#secRes .card h3' },
+    { key: 'his', hostSel: '#secHis .card h3' },
+    { key: 'com', hostSel: '#secHisCom .card h3' },
+    { key: 'ord', hostSel: '#secOrd .card h3' }
+  ].forEach(({ key, hostSel }) => {
+    const h3 = document.querySelector(hostSel);
+    if (!h3 || $(`btnFiltro_${key}`)) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = `btnFiltro_${key}`;
+    btn.className = 'bm';
+    btn.style.cssText = 'background:#ecfdf5;color:#065f46;border:1.5px solid #10b981;padding:5px 10px;font-size:.76rem;margin-left:8px;vertical-align:middle';
+    btn.innerHTML = '🎛️ Filtrar / Exportar';
+    btn.onclick = () => abrirModalFiltroSeccion(key);
+    h3.appendChild(btn);
+  });
+}
+
+function actualizarBadgeFiltro(key) {
+  const btn = $(`btnFiltro_${key}`);
+  const f = filtrosVista[key] || {};
+  if (!btn) return;
+  const activos = [f.desde, f.hasta, f.estado, f.condicion, f.forma].filter(Boolean).length;
+  btn.style.background = activos > 0 ? '#065f46' : '#ecfdf5';
+  btn.style.color = activos > 0 ? '#fff' : '#065f46';
+  btn.innerHTML = activos > 0 ? `🎛️ Filtrado (${activos})` : '🎛️ Filtrar / Exportar';
+}
+
+async function exportarSeccionActual(secKey, formato) {
+  const f = filtrosVista[secKey] || {};
+  const subTxt = (f.desde || f.hasta) ? `Período: ${f.desde || 'Inicio'} al ${f.hasta || 'Hoy'}` : 'Todos los registros';
+
+  if (secKey === 'his') {
+    const lista = (cots || new Array()).filter(c => {
+      const iso = normalizarFechaAISO(c.fecTurnoIso || c.fec, c.ts);
+      if (!cumpleRangoFecha(iso, f)) return false;
+      if (f.estado === 'pagado' && !c.pagado) return false;
+      if (f.estado === 'pendiente' && (c.pagado || c.anulado)) return false;
+      if (f.estado === 'anulado' && !c.anulado) return false;
+      if (f.condicion && (c.condicion || 'contado') !== f.condicion) return false;
+      return true;
+    });
+    const cols = ['N°', 'Fecha', 'Cliente', 'Teléfono', 'Detalle', 'Condición', 'Total (Gs.)', 'Estado'];
+    const rows = lista.map(c => [fmtCorrelativo(c.num || 1), c.fec || '', c.cli || '', c.tel || '', c.mue || '', (c.condicion || 'contado').toUpperCase(), Number(c.totalNum !== undefined ? c.totalNum : String(c.tot || '0').replace(/\D/g, '')) || 0, c.anulado ? 'ANULADO' : (c.pagado ? 'PAGADO' : 'PENDIENTE')]);
+    if (formato === 'excel') return descargarTablaCSV('Historial_Ventas', cols, rows);
+    const totSum = rows.reduce((s, r) => s + (r[7] !== 'ANULADO' ? Number(r[6]) : 0), 0);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px">${i === 6 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:800;font-size:13px;margin-top:10px;color:#065f46">TOTAL VIGENTE: ${gs(totSum)}</div>`;
+    return descargarReporteHTMLPDF('Historial_Ventas', '📋 Reporte de Ventas', subTxt, tbl);
+  }
+
+  if (secKey === 'com') {
+    const lista = (coms || new Array()).filter(m => {
+      const iso = normalizarFechaAISO(m.fec, m.ts);
+      if (!cumpleRangoFecha(iso, f)) return false;
+      if (f.condicion && (m.condicion || 'contado') !== f.condicion) return false;
+      return true;
+    });
+    const cols = ['Fecha', 'Proveedor', 'Concepto / Productos', 'Condición', 'Forma Pago', 'Monto (Gs.)'];
+    const rows = lista.map(m => [m.fec || '', m.prov || 'Varios', m.cat || '', (m.condicion || 'contado').toUpperCase(), m.formaPago || 'Efectivo', Number(m.mon) || 0]);
+    if (formato === 'excel') return descargarTablaCSV('Historial_Compras', cols, rows);
+    const totSum = rows.reduce((s, r) => s + Number(r[5]), 0);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#0369a1;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px">${i === 5 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table><div style="text-align:right;font-weight:800;font-size:13px;margin-top:10px;color:#0369a1">TOTAL COMPRAS: ${gs(totSum)}</div>`;
+    return descargarReporteHTMLPDF('Historial_Compras', '🧾 Reporte de Compras e Insumos', subTxt, tbl);
+  }
+
+  if (secKey === 'res') {
+    const lista = (reservasOwner || new Array()).filter(r => {
+      const iso = normalizarFechaAISO(r.fecIso || r.fec, r.creadoEn);
+      if (!cumpleRangoFecha(iso, f)) return false;
+      if (f.estado && (r.estado || 'pendiente') !== f.estado) return false;
+      return true;
+    });
+    const cols = ['Fecha Turno', 'Horario', 'Cliente', 'WhatsApp', 'Modalidad', 'Total Est. (Gs.)', 'Estado'];
+    const rows = lista.map(r => [r.fec || '', r.hora || '', r.cli || '', r.tel || '', r.mod || '', Number(r.total) || 0, (r.estado || 'pendiente').toUpperCase()]);
+    if (formato === 'excel') return descargarTablaCSV('Solicitudes_Web', cols, rows);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map((v, i) => `<td style="padding:5px">${i === 5 ? gs(v) : v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return descargarReporteHTMLPDF('Solicitudes_Web', '📅 Reporte de Solicitudes Web', subTxt, tbl);
+  }
+
+  if (secKey === 'ord') {
+    const lista = (cots || new Array()).filter(c => !c.anulado).filter(c => {
+      const iso = normalizarFechaAISO(c.fecTurnoIso || c.fec, c.ts);
+      if (!cumpleRangoFecha(iso, f)) return false;
+      if (f.estado === 'pagado' && !c.pagado) return false;
+      if (f.estado === 'pendiente' && c.pagado) return false;
+      return true;
+    });
+    const cols = ['Ficha N°', 'Fecha Turno', 'Cliente', 'Servicios / Tratamientos', 'Estado'];
+    const rows = lista.map(c => [`FP-${fmtCorrelativo(c.num || 1)}`, c.fecTurno || c.fec || '', c.cli || '', c.mue || '', c.pagado ? 'CONFIRMADO / PAGADO' : 'PENDIENTE']);
+    if (formato === 'excel') return descargarTablaCSV('Fichas_Preparacion', cols, rows);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff">${cols.map(h => `<th style="padding:6px;text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4">${r.map(v => `<td style="padding:5px">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return descargarReporteHTMLPDF('Fichas_Preparacion', '🧴 Reporte de Fichas de Preparación', subTxt, tbl);
+  }
+
+  if (secKey === 'est') {
+    const cols = ['Concepto', 'Valor'];
+    const rows = [
+      ['Ventas Cobradas', $('erCnt')?.textContent || '0'],
+      ['Ingresos Efectivamente Cobrados', $('erIng')?.textContent || 'Gs. 0'],
+      ['Gastos Pagados', $('erGas')?.textContent || 'Gs. 0'],
+      ['Flujo Neto de Caja', $('erNet')?.textContent || 'Gs. 0'],
+      ['Créditos por Cobrar a Clientes', $('erCredCli')?.textContent || 'Gs. 0'],
+      ['Créditos por Pagar a Proveedores', $('erCredProv')?.textContent || 'Gs. 0']
+    ];
+    if (formato === 'excel') return descargarTablaCSV('Estado_Resultado', cols, rows);
+    const tbl = `<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#065f46;color:#fff"><th style="padding:7px;text-align:left">Concepto</th><th style="padding:7px;text-align:right">Monto</th></tr></thead><tbody>${rows.map(r => `<tr style="border-bottom:1px solid #e7e5e4"><td style="padding:6px">${r[0]}</td><td style="padding:6px;text-align:right;font-weight:700">${r[1]}</td></tr>`).join('')}</tbody></table>`;
+    return descargarReporteHTMLPDF('Estado_Resultado', '📈 Estado de Resultado y Caja', subTxt, tbl);
+  }
+}
+
 
 function updEst() {
+  inyectarBotonesFiltroSecciones();
+  actualizarBadgeFiltro('est');
+  const fEst = filtrosVista.est || {};
+
   let ing = 0, gas = 0, pag = 0, credCli = 0, credProv = 0;
   const caja = { 'Efectivo': 0, 'Transferencia': 0, 'Tarjeta': 0, 'QR / Billetera': 0 };
 
-  const cotsVigentes = cots.filter(c => !c.anulado);
+  const cotsVigentes = cots.filter(c => {
+    if (c.anulado) return false;
+    const isoC = normalizarFechaAISO(c.fecTurnoIso || c.fec, c.ts);
+    return cumpleRangoFecha(isoC, fEst);
+  });
+
   cotsVigentes.forEach(c => {
     const totDoc = c.totalNum !== undefined ? Number(c.totalNum) : (Number((c.tot || '0').replace(/\D/g, '')) || 0);
 
     if (Array.isArray(c.abonos) && c.abonos.length) {
+      let sumoAlgo = false;
       c.abonos.forEach(ab => {
+        const f = ab.forma || c.formaPago || 'Efectivo';
+        if (fEst.forma && f !== fEst.forma) return;
         const m = Number(ab.monto) || 0;
         ing += m;
-        const f = ab.forma || c.formaPago || 'Efectivo';
         caja[f] = (caja[f] || 0) + m;
+        sumoAlgo = true;
       });
       credCli += Math.max(0, Number(c.saldoPendiente) || 0);
-      if (c.pagado) pag++;
+      if (c.pagado && (!fEst.forma || sumoAlgo)) pag++;
     } else if (c.pagado) {
-      ing += totDoc;
-      pag++;
       const f = c.formaPago || 'Efectivo';
-      caja[f] = (caja[f] || 0) + totDoc;
+      if (!fEst.forma || f === fEst.forma) {
+        ing += totDoc;
+        pag++;
+        caja[f] = (caja[f] || 0) + totDoc;
+      }
     } else if (c.condicion === 'credito') {
       credCli += Math.max(0, c.saldoPendiente !== undefined ? Number(c.saldoPendiente) : totDoc);
     }
   });
 
   coms.forEach(m => {
+    const isoM = normalizarFechaAISO(m.fec, m.ts);
+    if (!cumpleRangoFecha(isoM, fEst)) return;
+
     const monDoc = Number(m.mon) || 0;
     if (Array.isArray(m.abonos) && m.abonos.length) {
       m.abonos.forEach(ab => {
+        const f = ab.forma || m.formaPago || 'Efectivo';
+        if (fEst.forma && f !== fEst.forma) return;
         const val = Number(ab.monto) || 0;
         gas += val;
-        const f = ab.forma || m.formaPago || 'Efectivo';
         caja[f] = (caja[f] || 0) - val;
       });
       credProv += Math.max(0, Number(m.saldoPendiente) || 0);
     } else if (m.condicion === 'credito') {
       credProv += Math.max(0, m.saldoPendiente !== undefined ? Number(m.saldoPendiente) : monDoc);
     } else {
-      gas += monDoc;
       const f = m.formaPago || 'Efectivo';
-      caja[f] = (caja[f] || 0) - monDoc;
+      if (!fEst.forma || f === fEst.forma) {
+        gas += monDoc;
+        caja[f] = (caja[f] || 0) - monDoc;
+      }
     }
   });
 
@@ -3131,12 +3505,13 @@ function updEst() {
   const bxCaja = $('cajaComposicionLst');
   if (bxCaja) {
     const iconos = { 'Efectivo': '💵', 'Transferencia': '🏦', 'Tarjeta': '💳', 'QR / Billetera': '📱' };
-    bxCaja.innerHTML = Object.entries(caja).map(([metodo, saldo]) => `
-      <div class="r" style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #d1fae5;margin-bottom:5px">
-        <span>${iconos[metodo] || '💰'} <strong>${metodo}</strong></span>
-        <strong style="color:${saldo < 0 ? '#dc2626' : '#065f46'}">${gs(saldo)}</strong>
-      </div>
-    `).join('');
+    bxCaja.innerHTML = Object.entries(caja)
+      .filter(([metodo]) => !fEst.forma || metodo === fEst.forma)
+      .map(([metodo, saldo]) => `
+        <div class="r" style="background:#fff;padding:7px 10px;border-radius:8px;border:1px solid #d1fae5;margin-bottom:5px">
+          <span>${iconos[metodo] || '💰'} <strong>${metodo}</strong></span>
+          <strong style="color:${saldo < 0 ? '#dc2626' : '#065f46'}">${gs(saldo)}</strong>
+        </div>`).join('');
   }
 }
 
@@ -5724,16 +6099,27 @@ if ($('ageFecFiltro')) $('ageFecFiltro').onchange = renderAgenda;
 
 
 function renderReservasOwner() {
+  inyectarBotonesFiltroSecciones();
+  actualizarBadgeFiltro('res');
+  const fRes = filtrosVista.res || {};
+
   const bx = $('resOwnerLst');
   if (!bx) return;
   bx.innerHTML = '';
 
-  if (!reservasOwner.length) {
-    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:8px 0">Aún no recibiste solicitudes desde tu enlace público de reservas.</div>';
+  const filtradas = (reservasOwner || new Array()).map((r, origIdx) => ({ r, origIdx })).filter(({ r }) => {
+    const iso = normalizarFechaAISO(r.fecIso || r.fec, r.creadoEn);
+    if (!cumpleRangoFecha(iso, fRes)) return false;
+    if (fRes.estado && (r.estado || 'pendiente') !== fRes.estado) return false;
+    return true;
+  });
+
+  if (!filtradas.length) {
+    bx.innerHTML = '<div style="font-size:.82rem;color:#78716c;padding:8px 0">No hay solicitudes web para el filtro seleccionado.</div>';
     return;
   }
 
-  reservasOwner.forEach((r, idx) => {
+  filtradas.forEach(({ r, origIdx }) => {
     const est = r.estado || 'pendiente';
     let numCotVigente = null;
 
@@ -5758,8 +6144,8 @@ function renderReservasOwner() {
       badge = '<span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:6px;font-size:.72rem;font-weight:700">🚫 CANCELADA</span>';
     }
 
-    const detServs = (r.servs || []).map(s => `<div>• <strong>${s.cant}×</strong> ${s.nom} <span style="color:#78716c">(${s.ancho} min)</span></div>`).join('');
-    const detHers = (r.hers || []).map(h => `<div>• <strong>${h.cant}×</strong> ${h.nom}</div>`).join('');
+    const detServs = (r.servs || new Array()).map(s => `<div>• <strong>${s.cant}×</strong> ${s.nom} <span style="color:#78716c">(${s.ancho} min)</span></div>`).join('');
+    const detHers = (r.hers || new Array()).map(h => `<div>• <strong>${h.cant}×</strong> ${h.nom}</div>`).join('');
 
     const d = document.createElement('div');
     d.className = 'hit';
@@ -5780,10 +6166,10 @@ function renderReservasOwner() {
         <div style="margin-top:4px;font-weight:700;color:#065f46">⏱️ ${fmtDuracion(r.durTot || 0)} • Total estimado: ${gs(r.total || 0)}</div>
       </div>
       <div class="hacts" style="margin-top:8px">
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${idx}">✨ Cargar en Cotizador</button>` : ''}
-        ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Presupuesto N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bwa" data-reswa="${idx}">💬 Confirmar Turno WA</button>` : ''}
-        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bdel" data-rescan="${idx}">🚫 Cancelar</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm" style="background:#065f46" data-rescot="${origIdx}">✨ Cargar en Venta</button>` : ''}
+        ${sigueConvertida ? `<span style="font-size:.76rem;color:#166534;font-weight:700;padding:4px 8px;background:#dcfce7;border-radius:6px">📄 Venta N° ${fmtCorrelativo(numCotVigente)}</span>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bwa" data-reswa="${origIdx}">💬 Confirmar Turno WA</button>` : ''}
+        ${est !== 'cancelada' && !sigueConvertida ? `<button type="button" class="bm bdel" data-rescan="${origIdx}">🚫 Cancelar</button>` : ''}
       </div>`;
     bx.appendChild(d);
   });
@@ -5847,18 +6233,59 @@ function renderReservasOwner() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
+  bx.querySelectorAll('[data-reswa]').forEach(b => b.onclick = async () => {
+    const r = reservasOwner[+b.dataset.reswa];
+    if (!r) return;
 
-if ($('bResetNum')) {
-  $('bResetNum').onclick = async () => {
-    if (!uid) return;
-    if (!confirm('¿Reiniciar el contador correlativo para que el próximo presupuesto sea el N° 0001?')) return;
-    await db.collection('users').doc(uid).collection('settings').doc('contadores').set({ cotNum: 0, ordNum: 0 }, { merge: true });
-    proxNumCot = 1;
-    proxNumOrd = 1;
-    if ($('badgeNumCot')) $('badgeNumCot').textContent = 'Venta N° ' + fmtCorrelativo(1);
-    alert('✅ Contador reiniciado a N° 0001.');
-  };
-}
+    let tel = (r.tel || '').replace(/\D/g, '');
+    if (tel.startsWith('0')) tel = '595' + tel.slice(1);
+    else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
+    const msg = `Hola *${r.cli}*, ¡tu turno en *${cfg.tallNom || 'nuestro centro'}* quedó confirmado! ✅\n\n📅 *Fecha:* ${r.fec}\n⏰ *Horario:* ${r.hora}\n📍 *Modalidad:* ${r.mod}\n⏱️ *Duración estimada:* ${fmtDuracion(r.durTot || 0)}\n\n¡Te esperamos! 🌿`;
+    window.open('https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg), '_blank');
+
+    const updates = {};
+    if (r.estado === 'pendiente' || !r.estado) updates.estado = 'confirmada';
+
+    if (r.fecIso && !r.agendadoGCal) {
+      const detServs = (r.servs || new Array()).map(s => `${s.cant}× ${s.nom}`).join(' • ');
+      const detHers = (r.hers || new Array()).map(h => `${h.cant}× ${h.nom}`).join(' • ');
+      const evId = await agendarEventoGoogleCalendarAuto({
+        titulo: `🌿 ${r.cli} — ${cfg.tallNom || 'Belleza & Bienestar'}`,
+        fecIso: r.fecIso,
+        horaRango: r.hora,
+        ubicacion: r.dir || r.mod || 'En el local',
+        desc: `Cliente: ${r.cli} (${r.tel})\nServicios: ${detServs}${detHers ? '\nProductos: ' + detHers : ''}\nTotal estimado: ${gs(r.total || 0)}`
+      }, true);
+      if (evId) updates.agendadoGCal = true;
+    }
+
+    if (r.id && Object.keys(updates).length) {
+      await db.collection('users').doc(uid).collection('reservas').doc(r.id).update(updates).catch(() => {});
+    }
+  });
+
+  bx.querySelectorAll('[data-rescan]').forEach(b => b.onclick = () => {
+    const r = reservasOwner[+b.dataset.rescan];
+    if (!r) return;
+    const motivo = prompt(`Escribe el motivo de cancelación para ${r.cli} (ej: Horario no disponible):`);
+    if (motivo === null) return;
+
+    const motivoLimpio = motivo.trim() || 'Por motivos de agenda';
+
+    let tel = (r.tel || '').replace(/\D/g, '');
+    if (tel.startsWith('0')) tel = '595' + tel.slice(1);
+    else if (tel.length === 9 && tel.startsWith('9')) tel = '595' + tel;
+
+    const msg = `Hola *${r.cli}*, te saludamos de *${cfg.tallNom || 'nuestro centro'}*. 🌿\n\nTe avisamos que tu solicitud de turno para el *${r.fec}* a las *${r.hora}* fue cancelada.\n📌 *Motivo:* ${motivoLimpio}\n\nSi deseas reagendar para otro horario, escribinos por aquí. ¡Disculpa las molestias!`;
+    const urlWa = 'https://' + 'api.whatsapp' + '.com/send?' + (tel ? 'phone=' + tel + '&' : '') + 'text=' + encodeURIComponent(msg);
+
+    db.collection('users').doc(uid).collection('reservas').doc(r.id).update({
+      estado: 'cancelada',
+      motivoCancelacion: motivoLimpio
+    }).catch(() => {});
+
+    window.open(urlWa, '_blank');
+  });
 }
 
 function iniciarAdminLicencias() {
